@@ -105,6 +105,9 @@ Admin and support:
 | `admin_impersonations` | Read-only troubleshooting sessions |
 | `platform_notifications`, `user_notifications` | Platform notices and who got them |
 | `roles`, `permissions`, `role_permissions`, `user_roles`, `permission_history` | Permissions system |
+| `ai_usage` | One row per AI call: user, service, model, voice, characters, input and output tokens, cost, status, error, time |
+| `ai_settings` | Voice and assistant switches, monthly budget, daily limits, voice name, model, rates |
+| `ai_audio_cache` | Hashed passage and voice, so a repeated passage is not paid for twice |
 | `platform_migrations` | Which one-time seed steps are done |
 
 All tables use InnoDB, `utf8mb4` and `utf8mb4_unicode_ci`.

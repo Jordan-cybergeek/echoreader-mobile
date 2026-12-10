@@ -18,6 +18,7 @@ These files were copied from that site on 10 December 2026.
 | `admin.php` | Admin dashboard actions. |
 | `admin_features.php` | Admin tools (users, permissions, email, support tickets). |
 | `account_admin.php` | Admin actions on one account. |
+| `ai.php` | Natural reading voice (Google Chirp 3 HD) and the "Ask Echo" assistant. Writes one usage row per call. |
 
 ## Requirements
 
@@ -46,6 +47,12 @@ return [
     'google_client_secret' => 'your-client-secret',
     'google_redirect_uri' => 'https://your-domain/api/google_auth.php',
     'google_app_url' => 'https://your-domain/',
+    'ai' => [
+        // Google Cloud Text-to-Speech. Put the service-account JSON in
+        // public_html/.private/google-tts.json; this key is optional then.
+        'google_key_file' => 'google-tts.json',
+        'openrouter_key' => 'sk-or-...',     // for the Ask Echo assistant
+    ],
 ];
 ```
 
@@ -72,6 +79,16 @@ Keep `public_html/.private/` out of any public copy of the site. It holds the da
 
 For the full database guide (create the database, config keys, table list, first admin,
 backup and reset, common errors) read [`DATABASE.md`](DATABASE.md).
+
+## AI voice and assistant
+
+- `ai.php` keeps both keys on the server. The browser never sees a key, a token count or a cost.
+- Google Chirp 3 HD gives 1,000,000 free characters each month, then $30 per 1M.
+  The voice is cached in `public_html/.private/ai-cache/`, so a repeated passage costs nothing.
+- The assistant uses OpenRouter. Free models need no card but allow 50 requests a day;
+  $10 of credit lifts that to 1,000 a day and lets a cheap paid model answer.
+- Limits and budget live in the `ai_settings` table and are edited in the admin **AI usage** page.
+  When the month budget or a daily limit is reached, the reader falls back to the device voice.
 
 ## Notes
 

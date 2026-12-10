@@ -537,6 +537,53 @@ try {
         migration_key VARCHAR(80) NOT NULL PRIMARY KEY,
         completed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ai_settings (
+        setting_key VARCHAR(48) NOT NULL PRIMARY KEY,
+        setting_value VARCHAR(255) NOT NULL,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ai_usage (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id BIGINT UNSIGNED NOT NULL,
+        service VARCHAR(16) NOT NULL,
+        provider VARCHAR(32) NOT NULL,
+        model VARCHAR(80) NOT NULL DEFAULT '',
+        voice VARCHAR(80) NOT NULL DEFAULT '',
+        characters INT UNSIGNED NOT NULL DEFAULT 0,
+        input_tokens INT UNSIGNED NOT NULL DEFAULT 0,
+        output_tokens INT UNSIGNED NOT NULL DEFAULT 0,
+        cost_usd DECIMAL(10,6) NOT NULL DEFAULT 0,
+        status VARCHAR(16) NOT NULL DEFAULT 'ok',
+        error_code VARCHAR(40) NOT NULL DEFAULT '',
+        duration_ms INT UNSIGNED NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY ai_usage_user_date (user_id, created_at),
+        KEY ai_usage_date (created_at),
+        KEY ai_usage_service_date (service, created_at),
+        CONSTRAINT ai_usage_user_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ai_audio_cache (
+        audio_hash CHAR(64) NOT NULL PRIMARY KEY,
+        voice VARCHAR(80) NOT NULL,
+        characters INT UNSIGNED NOT NULL DEFAULT 0,
+        bytes INT UNSIGNED NOT NULL DEFAULT 0,
+        hits INT UNSIGNED NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $aiDefaults = [
+        'tts_enabled' => '1',
+        'chat_enabled' => '1',
+        'monthly_budget_usd' => '5.00',
+        'tts_daily_chars' => '8000',
+        'chat_daily_tokens' => '40000',
+        'tts_voice' => 'en-US-Chirp3-HD-Charon',
+        'tts_rate_per_million' => '30',
+        'chat_model' => 'google/gemini-3.5-flash-lite',
+        'chat_input_rate_per_million' => '0.30',
+        'chat_output_rate_per_million' => '2.50',
+    ];
+    $aiDefaultInsert = $pdo->prepare('INSERT IGNORE INTO ai_settings (setting_key,setting_value) VALUES (?,?)');
+    foreach ($aiDefaults as $aiKey => $aiValue) $aiDefaultInsert->execute([$aiKey,$aiValue]);
     $roles = [
         'super_admin' => 'Super Admin', 'admin' => 'Admin', 'moderator' => 'Moderator',
         'premium_user' => 'Premium User', 'standard_user' => 'Standard User', 'restricted_user' => 'Restricted User',
@@ -556,6 +603,7 @@ try {
         'content.moderate'=>'Moderate platform content','users.warn'=>'Issue user warnings','users.restrict'=>'Restrict ordinary users',
         'platform.read'=>'Open permitted platform pages','platform.sync'=>'Read and sync saved platform data','platform.reading'=>'Use reading activity features',
         'platform.support'=>'Contact support','platform.notifications'=>'Receive in-app notifications','platform.premium'=>'Use premium platform features',
+        'ai.usage'=>'View AI voice and assistant usage and spend','ai.manage'=>'Change AI settings, voices and budgets',
     ];
     $permissionInsert = $pdo->prepare('INSERT IGNORE INTO permissions (permission_key,description) VALUES (?,?)');
     foreach ($permissionCatalog as $key => $description) $permissionInsert->execute([$key,$description]);
@@ -584,6 +632,23 @@ try {
         $grant = $pdo->prepare('INSERT IGNORE INTO role_permissions (role_id,permission_key) VALUES (?,?)');
         foreach ($grants as $roleKey=>$permissions) foreach ($permissions as $permission) $grant->execute([(int)$roleIds[$roleKey],$permission]);
         $pdo->prepare('INSERT INTO platform_migrations (migration_key) VALUES (?)')->execute([$migrationKey]);
+    }
+    $aiSeedKey = 'ai-usage-v1';
+    $checkAiSeed = $pdo->prepare('SELECT migration_key FROM platform_migrations WHERE migration_key=?');
+    $checkAiSeed->execute([$aiSeedKey]);
+    if (!$checkAiSeed->fetchColumn()) {
+        $aiRoleIds = $pdo->query('SELECT role_key,id FROM roles')->fetchAll(PDO::FETCH_KEY_PAIR);
+        $aiGrant = $pdo->prepare('INSERT IGNORE INTO role_permissions (role_id,permission_key) VALUES (?,?)');
+        $aiGrants = [
+            'super_admin' => ['ai.usage','ai.manage'],
+            'admin' => ['ai.usage','ai.manage'],
+            'moderator' => ['ai.usage'],
+        ];
+        foreach ($aiGrants as $aiRoleKey => $aiPermissions) {
+            if (!isset($aiRoleIds[$aiRoleKey])) continue;
+            foreach ($aiPermissions as $aiPermission) $aiGrant->execute([(int)$aiRoleIds[$aiRoleKey],$aiPermission]);
+        }
+        $pdo->prepare('INSERT INTO platform_migrations (migration_key) VALUES (?)')->execute([$aiSeedKey]);
     }
 
     $activeUserId = (int)($_SESSION['user_id'] ?? 0);

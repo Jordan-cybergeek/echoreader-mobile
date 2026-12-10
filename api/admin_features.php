@@ -11,6 +11,7 @@ $permissions=[
     'analytics'=>'analytics.view','export_csv'=>'analytics.export','security'=>'security.view','revoke_session'=>'security.sessions',
     'user_health'=>'users.view','bulk_users'=>'users.bulk','moderation_warning'=>'users.warn','moderation_restrict'=>'users.restrict','moderation_history'=>'users.warn',
     'impersonate_start'=>'security.impersonate','impersonate_view'=>'security.impersonate','impersonate_end'=>'security.impersonate',
+    'ai_usage'=>'ai.usage','ai_usage_export'=>'ai.usage','ai_settings'=>'ai.usage','ai_settings_save'=>'ai.manage','ai_voice_test'=>'ai.manage',
 ];
 if(isset($permissions[$action])&&!user_has_permission($actorId,$permissions[$action]))reply(['error'=>'You do not have permission to perform this action.','required_permission'=>$permissions[$action]],403);
 $method=strtoupper((string)($_SERVER['REQUEST_METHOD']??'GET'));
@@ -223,6 +224,53 @@ if($action==='impersonate_view'&&$method==='GET'){
 }
 if($action==='impersonate_end'&&$method==='POST'){
     $imp=$_SESSION['impersonation']??null;if(!$imp)reply(['error'=>'No active view-as-user session.'],409);$pdo->prepare('UPDATE admin_impersonations SET ended_at=UTC_TIMESTAMP() WHERE id=? AND admin_id=? AND ended_at IS NULL')->execute([(int)$imp['id'],$actorId]);feature_audit($actorId,'impersonation_ended',(int)$imp['target_id'],'Read-only troubleshooting ended');unset($_SESSION['impersonation'],$_SESSION['impersonation_started_at']);reply(['ok'=>true]);
+}
+
+if($action==='ai_usage'&&$method==='GET'){
+    $spend=(float)$pdo->query("SELECT COALESCE(SUM(cost_usd),0) FROM ai_usage WHERE created_at>=DATE_FORMAT(UTC_TIMESTAMP(),'%Y-%m-01')")->fetchColumn();
+    $month=$pdo->query("SELECT service,COUNT(*) requests,COALESCE(SUM(characters),0) characters,COALESCE(SUM(input_tokens),0) input_tokens,COALESCE(SUM(output_tokens),0) output_tokens,COALESCE(SUM(cost_usd),0) cost,COALESCE(SUM(status='error'),0) errors,COALESCE(AVG(duration_ms),0) avg_ms FROM ai_usage WHERE created_at>=DATE_FORMAT(UTC_TIMESTAMP(),'%Y-%m-01') GROUP BY service")->fetchAll();
+    $daily=$pdo->query("SELECT DATE(created_at) day,service,COUNT(*) requests,COALESCE(SUM(characters),0) characters,COALESCE(SUM(input_tokens+output_tokens),0) tokens,COALESCE(SUM(cost_usd),0) cost FROM ai_usage WHERE created_at>=UTC_TIMESTAMP()-INTERVAL 30 DAY GROUP BY DATE(created_at),service ORDER BY day DESC LIMIT 120")->fetchAll();
+    $users=$pdo->query("SELECT u.id,u.name,u.email,COUNT(a.id) requests,COALESCE(SUM(a.characters),0) characters,COALESCE(SUM(a.input_tokens+a.output_tokens),0) tokens,COALESCE(SUM(a.cost_usd),0) cost,MAX(a.created_at) last_used FROM ai_usage a JOIN users u ON u.id=a.user_id WHERE a.created_at>=DATE_FORMAT(UTC_TIMESTAMP(),'%Y-%m-01') GROUP BY u.id,u.name,u.email ORDER BY cost DESC,characters DESC LIMIT 100")->fetchAll();
+    $settings=$pdo->query('SELECT setting_key,setting_value FROM ai_settings')->fetchAll(PDO::FETCH_KEY_PAIR);
+    $cache=$pdo->query('SELECT COUNT(*) files,COALESCE(SUM(characters),0) characters,COALESCE(SUM(hits),0) hits,COALESCE(SUM(bytes),0) bytes FROM ai_audio_cache')->fetch();
+    $channel=$pdo->query("SELECT COALESCE(SUM(status='error'),0) errors,COALESCE(SUM(status='blocked'),0) blocked,COUNT(*) requests FROM ai_usage WHERE created_at>=DATE_FORMAT(UTC_TIMESTAMP(),'%Y-%m-01')")->fetch();
+    $tariff=['tts_rate_per_million'=>(float)($settings['tts_rate_per_million']??30),'chat_input_rate_per_million'=>(float)($settings['chat_input_rate_per_million']??0.3),'chat_output_rate_per_million'=>(float)($settings['chat_output_rate_per_million']??2.5),'google_key'=>is_file(dirname(__DIR__).'/.private/google-tts.json'),'openrouter_key'=>trim((string)($config['ai']['openrouter_key']??''))!==''];
+    reply(['spend'=>$spend,'budget'=>(float)($settings['monthly_budget_usd']??5),'month'=>$month,'daily'=>$daily,'users'=>$users,'settings'=>$settings,'cache'=>$cache,'channel'=>$channel,'tariff'=>$tariff]);
+}
+if($action==='ai_usage_export'&&$method==='GET'){
+    $rows=$pdo->query("SELECT u.id,u.name,u.email,COUNT(a.id) requests,COALESCE(SUM(a.characters),0) characters,COALESCE(SUM(a.input_tokens),0) input_tokens,COALESCE(SUM(a.output_tokens),0) output_tokens,COALESCE(SUM(a.cost_usd),0) cost,MAX(a.created_at) last_used FROM ai_usage a JOIN users u ON u.id=a.user_id WHERE a.created_at>=DATE_FORMAT(UTC_TIMESTAMP(),'%Y-%m-01') GROUP BY u.id,u.name,u.email ORDER BY cost DESC,characters DESC")->fetchAll();
+    header_remove('Content-Type');header('Content-Type: text/csv; charset=utf-8');header('Content-Disposition: attachment; filename=echo-reader-ai-usage.csv');$out=fopen('php://output','w');fputcsv($out,['User ID','Name','Email','Requests','Characters','Input tokens','Output tokens','Cost USD','Last used (UTC)']);foreach($rows as $row)fputcsv($out,[(int)$row['id'],$row['name'],$row['email'],(int)$row['requests'],(int)$row['characters'],(int)$row['input_tokens'],(int)$row['output_tokens'],number_format((float)$row['cost'],6,'.',''),$row['last_used']]);fclose($out);exit;
+}
+if($action==='ai_settings_save'&&$method==='POST'){
+    feature_step_up();
+    $rules=[
+        'tts_enabled'=>['flag',null],'chat_enabled'=>['flag',null],
+        'monthly_budget_usd'=>['number',0,1000],'tts_daily_chars'=>['int',0,1000000],'chat_daily_tokens'=>['int',0,10000000],
+        'tts_rate_per_million'=>['number',0,1000],'chat_input_rate_per_million'=>['number',0,1000],'chat_output_rate_per_million'=>['number',0,1000],
+    ];
+    $clean=[];
+    foreach($rules as $key=>$rule){
+        if(!array_key_exists($key,$body))continue;$raw=$body[$key];
+        if($rule[0]==='flag'){$value=filter_var($raw,FILTER_VALIDATE_BOOLEAN)?'1':'0';}
+        elseif($rule[0]==='int'){$value=is_numeric($raw)?(string)max((int)$rule[1],min((int)$rule[2],(int)$raw)):null;}
+        else{$value=is_numeric($raw)?(string)round(max((float)$rule[1],min((float)$rule[2],(float)$raw)),4):null;}
+        if($value===null)reply(['error'=>'The value for '.$key.' is not valid.'],422);
+        $clean[$key]=$value;
+    }
+    if(isset($body['tts_voice'])){$voice=preg_replace('/[^A-Za-z0-9_-]/','',(string)$body['tts_voice']);if(!preg_match('/^en-[A-Za-z]{2}-Chirp3-HD-[A-Za-z]+$/',$voice))reply(['error'=>'Choose a Chirp 3 HD voice name such as en-US-Chirp3-HD-Charon.'],422);$clean['tts_voice']=$voice;}
+    if(isset($body['chat_model'])){$model=trim((string)$body['chat_model']);if(!preg_match('#^[A-Za-z0-9_./:-]{3,120}$#',$model))reply(['error'=>'Use a valid model id such as google/gemini-3.5-flash-lite.'],422);$clean['chat_model']=$model;}
+    if(!$clean)reply(['error'=>'No settings were changed.'],422);
+    $before=$pdo->query('SELECT setting_key,setting_value FROM ai_settings')->fetchAll(PDO::FETCH_KEY_PAIR);
+    $upsert=$pdo->prepare('INSERT INTO ai_settings (setting_key,setting_value) VALUES (?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)');
+    foreach($clean as $key=>$value)$upsert->execute([$key,$value]);
+    $changed=[];foreach($clean as $key=>$value){if((string)($before[$key]??'')!==$value)$changed[]=$key.'='.$value;}
+    feature_audit($actorId,'ai_settings_saved',null,substr(implode('; ',$changed),0,255),$before?json_encode($before):null,json_encode($clean));
+    reply(['ok'=>true,'changed'=>$changed,'settings'=>$clean]);
+}
+if($action==='ai_voice_test'&&$method==='POST'){
+    feature_step_up();$voice=preg_replace('/[^A-Za-z0-9_-]/','',(string)($body['voice']??''));if(!preg_match('/^en-[A-Za-z]{2}-Chirp3-HD-[A-Za-z]+$/',$voice))reply(['error'=>'Choose a valid Chirp 3 HD voice.'],422);
+    $keyPath=dirname(__DIR__).'/.private/google-tts.json';if(!is_file($keyPath))reply(['error'=>'Google key file is not uploaded yet. Add public_html/.private/google-tts.json.'],409);
+    feature_audit($actorId,'ai_voice_test',null,'voice='.$voice);reply(['ok'=>true,'voice'=>$voice,'message'=>'The key file is in place. Play one passage in the reader to hear the voice.']);
 }
 
 reply(['error'=>'Unknown administrative feature action.'],404);
