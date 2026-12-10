@@ -37,6 +37,7 @@ return [
     'name' => 'uXXXXXX_echoreader',   // database name
     'user' => 'uXXXXXX_echoreader',   // database user
     'password' => 'your-database-password',
+    'admin_email' => 'you@your-domain',     // optional, this user becomes super admin
     'mail_from' => 'no-reply@your-domain',  // optional, used by password reset mail
     'base_url' => 'https://your-domain',    // optional, used in reset links
 ];
@@ -49,6 +50,9 @@ return [
 5. Sign up once, then set `is_admin = 1` on that row in `users` to open the admin screens.
 
 Keep `public_html/.private/` out of any public copy of the site. It holds the database password.
+
+For the full database guide (create the database, config keys, table list, first admin,
+backup and reset, common errors) read [`DATABASE.md`](DATABASE.md).
 
 ## Notes
 
