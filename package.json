@@ -7,8 +7,8 @@
     "dev": "vite --host 127.0.0.1 --port 5177",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4177",
-    "deploy": "bun run build && node scripts/deploy.mjs"
-
+    "deploy": "bun run build && node scripts/deploy.mjs",
+    "dev:reader": "node scripts/serve-reader-preview.mjs"
   },
   "dependencies": {
     "gsap": "^3.12.5",

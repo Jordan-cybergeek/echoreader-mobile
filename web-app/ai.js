@@ -44,12 +44,30 @@
       activeAudio = null;
       try {
         audio.onended = null;
+        audio.ontimeupdate = null;
+        audio.onplaying = null;
         audio.onerror = null;
         audio.pause();
         audio.src = '';
       } catch (ignore) {}
     }
   }
+
+  // The native Android bridge may not expose speechSynthesis. Its player still
+  // needs direct control over cloud audio when the reader is closed or paused.
+  window.echoCloudPlayback = {
+    stop: stopAudio,
+    pause: function () { if (!activeAudio) return false; try { activeAudio.pause(); } catch (ignore) {} return true; },
+    resume: function () {
+      if (!activeAudio) return false;
+      var gen = playbackGeneration;
+      try {
+        var played = activeAudio.play();
+        if (played && typeof played.catch === 'function') played.catch(function (error) { failToDevice(gen, voiceIndex, error); });
+      } catch (error) { failToDevice(gen, voiceIndex, error); }
+      return true;
+    }
+  };
 
   // The app pauses and cancels through speechSynthesis. Let those calls reach our audio too.
   (function patchSynth() {
@@ -114,8 +132,17 @@
         return;
       }
       activeAudio = audio;
+      audio.onplaying = function () {
+        if (activeAudio !== audio || playbackGeneration !== gen || playbackPaused) return;
+        if (typeof beginNarrationChunk === 'function' && (!narrationTiming || narrationTiming.source !== 'cloud' || narrationTiming.index !== index || narrationTiming.generation !== gen)) beginNarrationChunk(index, 'cloud');
+      };
+      audio.ontimeupdate = function () {
+        if (activeAudio !== audio || playbackGeneration !== gen || playbackPaused || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+        if (typeof publishNarrationPosition === 'function') publishNarrationPosition((voiceStarts[index] || 0) + Math.floor(chunk.length * Math.min(1, audio.currentTime / audio.duration)), 'cloud-audio');
+      };
       audio.onended = function () {
-        if (activeAudio !== audio) return;
+        if (activeAudio !== audio || playbackGeneration !== gen) return;
+        if (!playbackPaused && typeof publishNarrationPosition === 'function') publishNarrationPosition((voiceStarts[index] || 0) + chunk.length, 'chunk-end');
         stopAudio();
         voiceLastEvent = Date.now();
         if (playbackGeneration !== gen || playbackPaused) return;

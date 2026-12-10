@@ -13,23 +13,22 @@
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=echo-reader-dashboard-17">
   <link rel="stylesheet" href="theme.css?v=echo-reader-dashboard-18">
+  <link rel="stylesheet" href="reader-ui.css?v=reader-neon-2">
+  <link rel="stylesheet" href="player.css?v=reader-neon-2">
+  <link rel="stylesheet" href="personal-pages.css?v=reader-neon-2">
+  <link rel="stylesheet" href="reader-pages.css?v=reader-neon-2">
+  <link rel="stylesheet" href="reader-tour.css?v=reader-neon-2">
   <link rel="preload" as="image" href="echo-reader-logo.jpeg?v=echo-reader-dashboard-17">
-  <style>
-    #splash{position:fixed;inset:0;width:100%;height:100%;height:100dvh;z-index:9999;display:flex;align-items:center;justify-content:center;background:#000000;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-tap-highlight-color:transparent;animation:splashIn .35s ease both;transition:opacity .4s ease,visibility .4s ease}
-    #splash.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
-    #splash .splash-mark{display:block;width:clamp(118px,34vw,168px);height:auto;aspect-ratio:1/1;object-fit:contain;animation:splashMark .5s cubic-bezier(.2,.8,.2,1) both}
-    #splash .splash-loader{position:absolute;left:50%;bottom:calc(40px + env(safe-area-inset-bottom));transform:translateX(-50%);width:84px;height:2px;border-radius:99px;overflow:hidden;background:#ffffff1f}
-    #splash .splash-loader i{display:block;height:100%;width:40%;border-radius:99px;background:linear-gradient(90deg,#a800d8,#c000d8);animation:splashSweep 1.2s ease-in-out infinite}
-    @keyframes splashIn{from{opacity:0}to{opacity:1}}
-    @keyframes splashMark{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:scale(1)}}
-    @keyframes splashSweep{0%{transform:translateX(-105%)}100%{transform:translateX(255%)}}
-    @media (prefers-reduced-motion:reduce){#splash,#splash .splash-mark{animation:none}#splash .splash-loader i{animation:none;width:100%;opacity:.6}}
-  </style>
 </head>
-<body>
-  <div id="splash" role="status" aria-label="Echo Reader is opening">
-    <img class="splash-mark" src="echo-reader-logo.jpeg?v=echo-reader-dashboard-17" alt="Echo Reader">
-    <div class="splash-loader" aria-hidden="true"><i></i></div>
+<body class="reader-ui" data-reader-accent="purple">
+  <div id="splash" role="status" aria-label="EchoReader is opening">
+    <div class="splash-content">
+      <div class="splash-logo-wrap"><img class="splash-mark" src="echo-reader-logo.jpeg?v=echo-reader-dashboard-17" alt=""></div>
+      <div class="splash-wordmark">EchoReader</div>
+      <p class="splash-tagline">Sit back and let Echo read.</p>
+      <div class="splash-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <span class="splash-status">Opening your reading room</span>
   </div>
   <script>
     (function(){
@@ -38,7 +37,7 @@
         var el=document.getElementById('splash');
         if(!el||el.dataset.done)return;
         el.dataset.done='1';
-        var wait=Math.max(0,850-(Date.now()-started));
+        var wait=Math.max(0,650-(Date.now()-started));
         setTimeout(function(){
           el.classList.add('is-hidden');
           setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el)},700);
@@ -51,17 +50,17 @@
   <div class="app-shell" hidden>
     <header class="topbar">
       <a class="brand" href="#home" aria-label="Echo Reader home"><img class="brand-logo" src="echo-reader-logo.jpeg?v=echo-reader-dashboard-17" alt=""><span>Echo Reader</span></a>
-      <label class="searchbox"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Search your library" aria-label="Search books"></label>
+      <label class="searchbox"><span data-ui-icon="search" aria-hidden="true"></span><input id="global-search" type="search" placeholder="Search your library" aria-label="Search books"></label>
       <a class="avatar" href="#you" aria-label="Your profile" title="Your profile">E</a>
     </header>
     <main id="view" tabindex="-1"></main>
     <aside id="player" class="mini-player" hidden></aside>
     <nav class="bottom-nav" aria-label="Main navigation">
-      <a href="#home" data-nav="home"><span>⌂</span><small>Home</small></a>
-      <a href="#books" data-nav="books"><span>▤</span><small>Books</small></a>
-      <a href="#plans" data-nav="plans"><span>◷</span><small>Plans</small></a>
-      <a href="#discover" data-nav="discover"><span>⌕</span><small>Discover</small></a>
-      <a href="#you" data-nav="you"><span>◉</span><small>You</small></a>
+      <a href="#home" data-nav="home"><span data-ui-icon="home" aria-hidden="true"></span><small>Home</small></a>
+      <a href="#books" data-nav="books"><span data-ui-icon="library" aria-hidden="true"></span><small>Library</small></a>
+      <a href="#plans" data-nav="plans"><span data-ui-icon="calendar" aria-hidden="true"></span><small>Plans</small></a>
+      <a href="#discover" data-nav="discover"><span data-ui-icon="compass" aria-hidden="true"></span><small>Discover</small></a>
+      <a href="#you" data-nav="you"><span data-ui-icon="user" aria-hidden="true"></span><small>You</small></a>
     </nav>
   </div>
   <input id="file-picker" type="file" accept=".txt,.md,.markdown,.pdf,image/jpeg,image/png,image/webp" hidden multiple>
@@ -69,7 +68,13 @@
   <dialog id="reader-dialog" class="reader-dialog"><div id="reader-content"></div></dialog>
   <dialog id="inbox-dialog" class="reader-dialog"><div id="inbox-content"></div></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="app.js?v=echo-reader-dashboard-19" defer></script>
-  <script src="ai.js?v=echo-ai-1" defer></script>
+  <script src="ui-icons.js?v=reader-neon-2" defer></script>
+  <script src="ui-sounds.js?v=reader-neon-2" defer></script>
+  <script src="app.js?v=reader-neon-2" defer></script>
+  <script src="ai.js?v=reader-neon-2" defer></script>
+  <script src="reader-pages.js?v=reader-neon-2" defer></script>
+  <script src="reader-appearance.js?v=reader-neon-2" defer></script>
+  <script src="reader-tour.js?v=reader-neon-2" defer></script>
+  <script src="app-start.js?v=reader-neon-2" defer></script>
 </body>
 </html>
