@@ -1,0 +1,80 @@
+.preview-studio {
+  min-height: 100svh;
+  color: #f4f2fb;
+  background: radial-gradient(ellipse at 75% 32%, #582b8b15, transparent 46%), #08080f;
+  font-family: var(--font-b, system-ui, sans-serif);
+}
+.preview-studio__header {
+  min-height: 88px;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding: 20px 44px;
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  border-bottom: 1px solid #ffffff0d;
+}
+.preview-studio__brand { display: inline-flex; align-items: center; gap: 11px; font-weight: 650; font-size: 20px; letter-spacing: -.04em; }
+.preview-studio__brand img { border-radius: 50%; }
+.preview-studio__tag { padding: 6px 11px; font-size: 11px; color: #b6adc8; border: 1px solid #ffffff14; border-radius: 99px; }
+.preview-studio__back { margin-left: auto; color: #bcb4cc; font-size: 12px; }
+.preview-studio__back span { margin-left: 7px; color: #c1a5ff; }
+.preview-studio__main { max-width: 1240px; margin: auto; padding: 52px 44px 32px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 68px; align-items: center; }
+.preview-studio__intro { max-width: 560px; }
+.preview-studio__eyebrow { display: flex; align-items: center; gap: 9px; color: #a99cc4; font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .17em; }
+.preview-studio__eyebrow i { width: 6px; height: 6px; border-radius: 50%; background: #ab7cf2; box-shadow: 0 0 14px #ae8aff70; }
+.preview-studio h1 { margin: 22px 0; font-size: clamp(35px, 4.2vw, 58px); font-weight: 550; line-height: 1.12; letter-spacing: -.055em; }
+.preview-studio h1 span { color: #bba5eb; }
+.preview-studio__lede { max-width: 400px; color: #a69db8; font-size: 14px; line-height: 1.8; }
+.preview-studio__screens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 28px; }
+.preview-studio__screens button { display: flex; align-items: center; gap: 12px; padding: 15px 13px; background: #ffffff02; border: 1px solid #ffffff10; border-radius: 12px; color: #b0a6c4; cursor: pointer; text-align: left; transition: border-color .2s, background .2s; min-width: 0; font: inherit; }
+.preview-studio__screens button:hover { border-color: #bca1ef66; background: #aa75ff08; }
+.preview-studio__screens button[aria-pressed="true"] { border-color: #a379de8a; background: linear-gradient(125deg, #8550c620, #8b56bd08); color: #f4ecff; }
+.preview-studio__number { font-size: 10px; font-variant-numeric: tabular-nums; color: #89759f; }
+.preview-studio__screens button strong { font-size: 12px; font-weight: 600; display: block; }
+.preview-studio__screens button small { display: block; font-size: 9px; color: #a69ab7; margin-top: 3px; }
+.preview-studio__arrow { margin-left: auto; color: #cdb4ed; font-size: 13px; opacity: 0; }
+.preview-studio__screens button[aria-pressed="true"] .preview-studio__arrow { opacity: 1; }
+.preview-studio__context { margin-top: 24px; padding-left: 15px; border-left: 2px solid #9c76d3; min-height: 79px; }
+.preview-studio__context-label { color: #c1abd9; font-size: 10px; text-transform: uppercase; letter-spacing: .1em; }
+.preview-studio__context p { margin: 6px 0 0; color: #b0a5c2; font-size: 12px; line-height: 1.8; max-width: 410px; }
+.preview-studio__disclaimer { font-size: 10px; color: #9388a6; line-height: 1.7; margin-top: 20px; max-width: 400px; }
+.preview-studio__stage { min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.preview-studio__mode { display: flex; gap: 3px; border: 1px solid #ffffff14; background: #0d0c16; padding: 4px; border-radius: 99px; margin-bottom: 24px; }
+.preview-studio__mode button { border: none; color: #9d91ae; background: transparent; padding: 8px 15px; border-radius: 99px; font-size: 10px; cursor: pointer; }
+.preview-studio__mode button[aria-pressed="true"] { color: #e6d7fc; background: #a476de20; }
+.preview-studio__phone-wrap { position: relative; display: flex; justify-content: center; width: 100%; }
+.preview-studio__phone { width: clamp(260px, 23vw, 320px); position: relative; z-index: 1; }
+.preview-studio__orbit { position: absolute; top: 12%; width: 115%; height: 74%; border-radius: 50%; border: 1px solid #ae87dc12; background: radial-gradient(ellipse, #8f4edd14, #0a0a1200 65%); transform: rotate(-25deg); pointer-events: none; }
+.preview-studio__caption { display: flex; gap: 12px; align-items: center; width: min(100%, 320px); margin-top: 21px; font-size: 9px; color: #9386a7; }
+.preview-studio__caption strong { font-size: 10px; color: #bcaecf; font-weight: 500; }
+.preview-studio__caption i { font-style: normal; color: #51445f; padding-inline: 4px; }
+.preview-studio__caption-line { height: 1px; background: #ffffff12; flex: 1; }
+.preview-studio__footer { max-width: 1232px; margin: auto; padding: 20px 44px 26px; color: #877b99; font-size: 10px; }
+.preview-studio button:focus-visible, .preview-studio a:focus-visible { outline: 2px solid #d6bbff; outline-offset: 4px; }
+@media (min-width: 1000px) { .preview-studio__stage { padding-left: 12px; } }
+@media (max-width: 850px) {
+  .preview-studio__main { gap: 32px; padding: 36px 24px 26px; }
+  .preview-studio__header { padding-inline: 24px; }
+  .preview-studio__screens { grid-template-columns: 1fr; }
+  .preview-studio__screens button { padding: 11px; }
+  .preview-studio__screens button small { display: none; }
+}
+@media (max-width: 620px) {
+  .preview-studio__header { min-height: 72px; padding: 16px 20px; gap: 12px; }
+  .preview-studio__brand { font-size: 17px; }
+  .preview-studio__tag { display: none; }
+  .preview-studio__main { display: flex; flex-direction: column; padding: 32px 20px 24px; gap: 28px; }
+  .preview-studio__intro { width: 100%; }
+  .preview-studio h1 { font-size: 39px; margin-block: 16px; }
+  .preview-studio__screens { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 22px; }
+  .preview-studio__screens button { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .preview-studio__screens button strong { font-size: 10px; }
+  .preview-studio__arrow { display: none; }
+  .preview-studio__context { min-height: 64px; margin-top: 20px; }
+  .preview-studio__disclaimer { margin-top: 12px; }
+  .preview-studio__stage { width: 100%; }
+  .preview-studio__phone { width: min(100%, 300px); }
+  .preview-studio__footer { padding: 12px 20px 24px; text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) { .preview-studio * { scroll-behavior: auto; transition: none; } }

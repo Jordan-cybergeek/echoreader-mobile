@@ -9,6 +9,7 @@ These files were copied from that site on 10 December 2026.
 | --- | --- |
 | `bootstrap.php` | Shared setup: JSON replies, session start, database connection, permissions, table creation and migrations. Every other file includes it. |
 | `auth.php` | Sign up, sign in, sign out, account read. |
+| `google_auth.php` | Google OAuth sign-in, verified-email account linking and session creation. |
 | `data.php` | Read and save the reader state (library, progress, settings) for a user. |
 | `activity.php` | Record user activity. |
 | `messages.php` | User messages. |
@@ -20,9 +21,10 @@ These files were copied from that site on 10 December 2026.
 
 ## Requirements
 
-- PHP 8.3 or newer with PDO MySQL.
+- PHP 8.3 or newer with PDO MySQL and cURL.
 - A MySQL database on the same host as the site.
-- The site must serve over HTTPS. Session cookies use `secure` when HTTPS is on.
+- Production must use HTTPS. Local development may use HTTP on `localhost` or `127.0.0.1`.
+- Session cookies use the `secure` flag when HTTPS is enabled.
 
 ## Setup
 
@@ -40,8 +42,25 @@ return [
     'admin_email' => 'you@your-domain',     // optional, this user becomes super admin
     'mail_from' => 'no-reply@your-domain',  // optional, used by password reset mail
     'base_url' => 'https://your-domain',    // optional, used in reset links
+    'google_client_id' => 'your-client-id.apps.googleusercontent.com',
+    'google_client_secret' => 'your-client-secret',
+    'google_redirect_uri' => 'https://your-domain/api/google_auth.php',
+    'google_app_url' => 'https://your-domain/',
 ];
 ```
+
+For local development, set `google_redirect_uri` to
+`http://127.0.0.1:8000/api/google_auth.php` and `google_app_url` to
+`http://127.0.0.1:8000/web-app/`. Register that exact redirect URI in Google
+Cloud Console under an OAuth 2.0 Web client. For production, use the HTTPS API
+callback URL shown above. The client secret belongs only in this private PHP
+config file; never put it in `web-app/` or commit it.
+
+The login and registration screens share the **Continue with Google** button.
+Google sign-in uses OAuth state and PKCE, accepts only Google-verified email
+addresses, links an existing account with the same verified email, and creates
+a regular Echo Reader account for a new address. The API automatically adds the
+Google subject column to existing databases.
 
 4. Open the site once. `bootstrap.php` creates the tables it needs
    (`users`, `user_data`, `user_sessions`, `login_attempts`, `password_reset_tokens`,

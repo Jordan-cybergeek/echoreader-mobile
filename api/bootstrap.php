@@ -261,6 +261,7 @@ try {
         'force_password_reset' => 'ALTER TABLE users ADD COLUMN force_password_reset TINYINT(1) NOT NULL DEFAULT 0',
         'session_version' => 'ALTER TABLE users ADD COLUMN session_version INT UNSIGNED NOT NULL DEFAULT 1',
         'is_super_admin' => 'ALTER TABLE users ADD COLUMN is_super_admin TINYINT(1) NOT NULL DEFAULT 0',
+        'google_subject' => 'ALTER TABLE users ADD COLUMN google_subject VARCHAR(255) NULL DEFAULT NULL',
     ];
     foreach ($userMigrations as $column => $sql) {
         if (!in_array($column, $userColumns, true)) {
@@ -280,6 +281,9 @@ try {
     $userIndexes = $pdo->query('SHOW INDEX FROM users')->fetchAll(PDO::FETCH_COLUMN, 2);
     if (!in_array('users_username_unique', $userIndexes, true)) {
         $pdo->exec('ALTER TABLE users ADD UNIQUE KEY users_username_unique (username)');
+    }
+    if (!in_array('users_google_subject_unique', $userIndexes, true)) {
+        $pdo->exec('ALTER TABLE users ADD UNIQUE KEY users_google_subject_unique (google_subject)');
     }
     $loginColumns = $pdo->query('SHOW COLUMNS FROM login_attempts')->fetchAll(PDO::FETCH_COLUMN, 0);
     if (!in_array('email_hash', $loginColumns, true)) {
