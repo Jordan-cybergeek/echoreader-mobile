@@ -29,23 +29,7 @@ function account_admin_step_up(array $body): void
 }
 function account_admin_mail(PDO $pdo, array $config, ?int $userId, string $to, string $type, string $subject, string $body): bool
 {
-    $from = trim((string)($config['mail_from'] ?? ''));
-    if ($from === '' || !filter_var($from, FILTER_VALIDATE_EMAIL)) {
-        $host = preg_replace('/[^a-z0-9.-]/i', '', (string)($_SERVER['SERVER_NAME'] ?? 'localhost'));
-        $from = 'no-reply@' . ($host !== '' ? $host : 'localhost');
-    }
-    $headers = "From: Echo Reader <{$from}>\r\nContent-Type: text/plain; charset=UTF-8\r\n";
-    $sent = false;
-    $failure = null;
-    try {
-        $sent = @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers);
-        if (!$sent) $failure = 'Mail transport did not accept the message.';
-    } catch (Throwable $error) {
-        $failure = 'Mail transport failed.';
-    }
-    $log = $pdo->prepare('INSERT INTO email_delivery (user_id, email, message_type, status, provider, failure_detail) VALUES (?, ?, ?, ?, ?, ?)');
-    $log->execute([$userId, $to, $type, $sent ? 'accepted' : 'failed', 'php_mail', $failure]);
-    return $sent;
+    return app_send_mail($pdo, $config, $userId, $to, $type, $subject, $body);
 }
 function account_admin_token(): string
 {

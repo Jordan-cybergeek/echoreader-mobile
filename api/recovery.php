@@ -4,11 +4,7 @@ require __DIR__ . '/bootstrap.php';
 
 function recovery_send_mail(PDO $pdo,array $config,?int $userId,string $email,string $type,string $subject,string $body): bool
 {
-    $from=trim((string)($config['mail_from']??''));
-    if($from===''||!filter_var($from,FILTER_VALIDATE_EMAIL)){$host=preg_replace('/[^a-z0-9.-]/i','',(string)($_SERVER['SERVER_NAME']??'localhost'));$from='no-reply@'.($host?:'localhost');}
-    $sent=@mail($email,'=?UTF-8?B?'.base64_encode($subject).'?=',$body,"From: Echo Reader <{$from}>\r\nContent-Type: text/plain; charset=UTF-8\r\n");
-    $pdo->prepare('INSERT INTO email_delivery (user_id,email,message_type,status,provider,failure_detail) VALUES (?,?,?,?,?,?)')->execute([$userId,$email,$type,$sent?'accepted':'failed','php_mail',$sent?null:'Mail transport did not accept the message.']);
-    return $sent;
+    return app_send_mail($pdo,$config,$userId,$email,$type,$subject,$body);
 }
 function recovery_limit(PDO $pdo,string $action,string $email): void
 {
