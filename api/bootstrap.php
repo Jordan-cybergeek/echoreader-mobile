@@ -586,7 +586,8 @@ try {
     foreach ($aiDefaults as $aiKey => $aiValue) $aiDefaultInsert->execute([$aiKey,$aiValue]);
     $roles = [
         'super_admin' => 'Super Admin', 'admin' => 'Admin', 'moderator' => 'Moderator',
-        'premium_user' => 'Premium User', 'standard_user' => 'Standard User', 'restricted_user' => 'Restricted User',
+        'premium_user' => 'Premium User', 'pro_plus_user' => 'EchoReader Pro Plus',
+        'standard_user' => 'Standard User', 'restricted_user' => 'Restricted User',
     ];
     $roleInsert = $pdo->prepare('INSERT IGNORE INTO roles (role_key,display_name,built_in) VALUES (?,?,1)');
     foreach ($roles as $key => $label) $roleInsert->execute([$key,$label]);
@@ -603,6 +604,7 @@ try {
         'content.moderate'=>'Moderate platform content','users.warn'=>'Issue user warnings','users.restrict'=>'Restrict ordinary users',
         'platform.read'=>'Open permitted platform pages','platform.sync'=>'Read and sync saved platform data','platform.reading'=>'Use reading activity features',
         'platform.support'=>'Contact support','platform.notifications'=>'Receive in-app notifications','platform.premium'=>'Use premium platform features',
+        'platform.pro_plus'=>'Use the Ask Echo assistant included with EchoReader Pro Plus',
         'ai.usage'=>'View AI voice and assistant usage and spend','ai.manage'=>'Change AI settings, voices and budgets',
     ];
     $permissionInsert = $pdo->prepare('INSERT IGNORE INTO permissions (permission_key,description) VALUES (?,?)');
@@ -625,10 +627,10 @@ try {
     if (!$checkSeed->fetchColumn()) {
         $roleIds = $pdo->query('SELECT role_key,id FROM roles')->fetchAll(PDO::FETCH_KEY_PAIR);
         $allPermissions = array_keys($permissionCatalog);
-        $adminPermissions = array_values(array_filter($allPermissions, static fn(string $p): bool => !in_array($p,['roles.manage','roles.assign','security.impersonate'],true)));
+        $adminPermissions = array_values(array_filter($allPermissions, static fn(string $p): bool => !in_array($p,['roles.manage','roles.assign','security.impersonate','platform.pro_plus'],true)));
         $moderatorPermissions = ['dashboard.view','support.view','support.respond','support.manage','support.notes','reports.moderate','content.moderate','users.warn','users.restrict'];
         $basePlatform=['platform.read','platform.sync','platform.reading','platform.support','platform.notifications'];
-        $grants = ['super_admin'=>$allPermissions,'admin'=>$adminPermissions,'moderator'=>$moderatorPermissions,'premium_user'=>array_merge($basePlatform,['platform.premium']),'standard_user'=>$basePlatform,'restricted_user'=>['platform.read','platform.notifications']];
+        $grants = ['super_admin'=>$allPermissions,'admin'=>$adminPermissions,'moderator'=>$moderatorPermissions,'premium_user'=>array_merge($basePlatform,['platform.premium']),'pro_plus_user'=>array_merge($basePlatform,['platform.premium','platform.pro_plus']),'standard_user'=>$basePlatform,'restricted_user'=>['platform.read','platform.notifications']];
         $grant = $pdo->prepare('INSERT IGNORE INTO role_permissions (role_id,permission_key) VALUES (?,?)');
         foreach ($grants as $roleKey=>$permissions) foreach ($permissions as $permission) $grant->execute([(int)$roleIds[$roleKey],$permission]);
         $pdo->prepare('INSERT INTO platform_migrations (migration_key) VALUES (?)')->execute([$migrationKey]);
@@ -649,6 +651,23 @@ try {
             foreach ($aiPermissions as $aiPermission) $aiGrant->execute([(int)$aiRoleIds[$aiRoleKey],$aiPermission]);
         }
         $pdo->prepare('INSERT INTO platform_migrations (migration_key) VALUES (?)')->execute([$aiSeedKey]);
+    }
+
+    // A separate entitlement keeps existing Plus accounts out of the Pro Plus assistant.
+    // This migration adds a role and grants; it never upgrades existing paid users.
+    $proPlusSeedKey = 'ask-echo-pro-plus-v1';
+    $checkProPlusSeed = $pdo->prepare('SELECT migration_key FROM platform_migrations WHERE migration_key=?');
+    $checkProPlusSeed->execute([$proPlusSeedKey]);
+    if (!$checkProPlusSeed->fetchColumn()) {
+        $proPlusRoleIds = $pdo->query('SELECT role_key,id FROM roles')->fetchAll(PDO::FETCH_KEY_PAIR);
+        $proPlusGrant = $pdo->prepare('INSERT IGNORE INTO role_permissions (role_id,permission_key) VALUES (?,?)');
+        $proPlusPermissions = ['platform.read','platform.sync','platform.reading','platform.support','platform.notifications','platform.premium','platform.pro_plus'];
+        foreach ($proPlusPermissions as $permission) {
+            $proPlusGrant->execute([(int)$proPlusRoleIds['pro_plus_user'], $permission]);
+        }
+        // Super Admins can test the paid assistant; regular Admins are not upgraded.
+        $proPlusGrant->execute([(int)$proPlusRoleIds['super_admin'], 'platform.pro_plus']);
+        $pdo->prepare('INSERT IGNORE INTO platform_migrations (migration_key) VALUES (?)')->execute([$proPlusSeedKey]);
     }
 
     $activeUserId = (int)($_SESSION['user_id'] ?? 0);

@@ -214,14 +214,17 @@ function ai_cache_path(string $cacheDir, string $hash): string
 // ---------------------------------------------------------------------------
 if ($action === 'status') {
     $userId = require_user_id();
+    $proPlus = user_has_permission($userId, 'platform.pro_plus');
+    $chatEnabled = $proPlus && ai_flag('chat_enabled', true);
     $characterLimit = (int)ai_number('tts_daily_chars', 8000);
     $tokenLimit = (int)ai_number('chat_daily_tokens', 40000);
     reply([
         'tts_enabled' => ai_flag('tts_enabled', true),
-        'chat_enabled' => ai_flag('chat_enabled', true),
+        'chat_enabled' => $chatEnabled,
+        'echo_pro_plus' => $proPlus,
         'voice' => ai_setting('tts_voice', 'en-US-Chirp3-HD-Charon'),
         'tts_chars_left' => max(0, $characterLimit - ai_user_day_chars($userId)),
-        'chat_tokens_left' => max(0, $tokenLimit - ai_user_day_tokens($userId)),
+        'chat_tokens_left' => $chatEnabled ? max(0, $tokenLimit - ai_user_day_tokens($userId)) : 0,
     ]);
 }
 
@@ -326,6 +329,9 @@ if ($action === 'tts') {
 // ---------------------------------------------------------------------------
 if ($action === 'chat') {
     $userId = require_user_id();
+    if (!user_has_permission($userId, 'platform.pro_plus')) {
+        reply(['error' => 'Ask Echo is included with EchoReader Pro Plus.', 'code' => 'pro_plus_required'], 403);
+    }
     if ($method !== 'POST') {
         reply(['error' => 'Use POST for this action.'], 405);
     }

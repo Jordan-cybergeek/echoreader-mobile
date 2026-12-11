@@ -74,6 +74,14 @@ state.playerCharacter = offset;
 events.window['echo:narration-position']({ detail: { bookId: 'sample', offset } });
 assert.equal(footer.querySelector('[data-reader-page-count]').textContent, `Page 2 of ${pages.length}`);
 assert.deepEqual(calls.sounds, ['page'], 'One page sound for an automatic forward page');
+
+events.window['echo:narration-position']({ detail: { bookId: 'sample', offset: 0, source: 'seek' } });
+events.window['echo:narration-position']({ detail: { bookId: 'sample', offset: normalized.length, source: 'seek' } });
+assert.equal(calls.sounds.length, 1, 'A forward seek crossing pages is silent');
+events.window['echo:narration-position']({ detail: { bookId: 'sample', offset: 0, source: 'snapshot' } });
+assert.equal(calls.sounds.length, 1, 'Restoring a background position is silent');
+events.window['echo:narration-position']({ detail: { bookId: 'sample', offset, source: 'boundary' } });
+assert.equal(calls.sounds.length, 2, 'An actual automatic page after the seek still plays its sound');
 events.window['echo:narration-position']({ detail: { bookId: 'other', offset: normalized.length } });
 assert.equal(state.readerPositions.sample, 1, 'Another book cannot move this reader');
 const word = article.children[0].children.find(node => node.dataset.readerWord !== undefined);

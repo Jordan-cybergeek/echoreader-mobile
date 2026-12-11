@@ -140,7 +140,7 @@
     var value = appState();
     if (value && value.player === active.book.id && Number.isFinite(value.playerCharacter)) highlightWord(Number(value.playerCharacter), followsNarration());
   }
-  function showPage(index, manual) {
+  function showPage(index, manual, silent) {
     if (!active || !active.dialog.open) return false;
     var next = Math.max(0, Math.min(active.pages.length - 1, index));
     if (next === active.index) return false;
@@ -155,7 +155,7 @@
     }
     updatePage();
     if (window.readerMotion && typeof window.readerMotion.pageChanged === 'function') window.readerMotion.pageChanged(active.copy, advancing ? 1 : -1);
-    if (advancing && soundEnabled() && typeof playUiSound === 'function') playUiSound('page');
+    if (!silent && advancing && soundEnabled() && typeof playUiSound === 'function') playUiSound('page');
     return true;
   }
   function listenFromWord(word) {
@@ -216,7 +216,9 @@
   window.addEventListener('echo:narration-position', function (event) {
     if (!active || !active.dialog.open || !event.detail || event.detail.bookId !== active.book.id) return;
     var offset = Math.max(0, Number(event.detail.offset) || 0);
-    if (followsNarration()) showPage(pageAt(active.pages, offset), false);
+    var source = event.detail.source;
+    if (source === 'seek') stopPageSound();
+    if (followsNarration()) showPage(pageAt(active.pages, offset), false, source === 'seek' || source === 'snapshot');
     highlightWord(offset, followsNarration());
   });
   document.addEventListener('click', function (event) {

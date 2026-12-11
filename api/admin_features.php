@@ -104,7 +104,7 @@ if($action==='role_assign'&&$method==='POST'){
     if($targetId===$actorId&&$additional)reply(['error'=>'You cannot grant yourself additional privileges.'],403);
     $pdo->beginTransaction();try{
         $pdo->prepare('DELETE FROM user_roles WHERE user_id=?')->execute([$targetId]);$pdo->prepare('INSERT INTO user_roles (user_id,role_id,assigned_by_user_id) VALUES (?,?,?)')->execute([$targetId,$roleId,$actorId]);
-        $pdo->prepare("UPDATE users SET role=?,is_admin=?,is_super_admin=IF(?='super_admin',1,0),echo_plus=CASE WHEN ?='premium_user' THEN 1 WHEN ?='restricted_user' THEN 0 ELSE echo_plus END,session_version=session_version+1 WHERE id=?")->execute([$role['role_key'],in_array('dashboard.view',$granted,true)?1:0,$role['role_key'],$role['role_key'],$role['role_key'],$targetId]);
+        $pdo->prepare("UPDATE users SET role=?,is_admin=?,is_super_admin=IF(?='super_admin',1,0),echo_plus=CASE WHEN ? IN ('premium_user','pro_plus_user') THEN 1 WHEN ? IN ('standard_user','restricted_user') THEN 0 ELSE echo_plus END,session_version=session_version+1 WHERE id=?")->execute([$role['role_key'],in_array('dashboard.view',$granted,true)?1:0,$role['role_key'],$role['role_key'],$role['role_key'],$targetId]);
         $pdo->prepare('UPDATE user_sessions SET revoked_at=UTC_TIMESTAMP() WHERE user_id=? AND revoked_at IS NULL')->execute([$targetId]);
         $oldJson=json_encode(array_column($previous,'role_key'));$newJson=json_encode([$role['role_key']]);
         $pdo->prepare("INSERT INTO permission_history (actor_user_id,target_user_id,role_id,action,reason,previous_value,new_value,ip_hash) VALUES (?,?,?,'role_assigned',?,?,?,?)")->execute([$actorId,$targetId,$roleId,$reason,$oldJson,$newJson,hash('sha256',(string)($_SERVER['REMOTE_ADDR']??'unknown'))]);

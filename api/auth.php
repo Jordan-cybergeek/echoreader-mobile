@@ -28,7 +28,7 @@ if ($action === 'me' && $_SERVER['REQUEST_METHOD'] === 'GET') {
     }
     $_SESSION['session_version']=(int)$user['session_version'];
     $permissions=user_permissions($id);$isAdmin=in_array('dashboard.view',$permissions,true);
-    reply(['user'=>['id'=>(int)$user['id'],'name'=>$user['name'],'username'=>$user['username'],'email'=>$user['email'],'is_admin'=>$isAdmin,'is_super_admin'=>(bool)$user['is_super_admin'],'role'=>$user['role'],'permissions'=>$permissions,'echo_plus'=>((bool)$user['echo_plus']||in_array('platform.premium',$permissions,true)),'must_reset_password'=>(bool)$user['force_password_reset']]]);
+    reply(['user'=>['id'=>(int)$user['id'],'name'=>$user['name'],'username'=>$user['username'],'email'=>$user['email'],'is_admin'=>$isAdmin,'is_super_admin'=>(bool)$user['is_super_admin'],'role'=>$user['role'],'permissions'=>$permissions,'echo_plus'=>((bool)$user['echo_plus']||in_array('platform.premium',$permissions,true)),'echo_pro_plus'=>in_array('platform.pro_plus',$permissions,true),'must_reset_password'=>(bool)$user['force_password_reset']]]);
 }
 if($_SERVER['REQUEST_METHOD']!=='POST')reply(['error'=>'Method not allowed.'],405);
 require_same_origin();
@@ -80,4 +80,4 @@ $pdo->prepare("UPDATE users SET login_count=login_count+1,last_active_at=UTC_TIM
 $pdo->prepare('INSERT INTO login_history (user_id,email_hash,succeeded,ip_hash,user_agent) VALUES (?,?,1,?,?)')->execute([$id,$emailHash,$ipHash,$agent]);
 session_regenerate_id(true);$_SESSION['user_id']=$id;$_SESSION['session_version']=(int)$record['session_version'];
 if((int)$record['force_password_reset']===1)$_SESSION['password_reset_only']=1;
-reply(['user'=>['id'=>$id,'name'=>$record['name'],'username'=>$record['username'],'email'=>$email,'is_admin'=>$isAdmin,'is_super_admin'=>(bool)$record['is_super_admin'],'role'=>$record['role'],'permissions'=>$permissions,'echo_plus'=>((bool)$record['echo_plus']||in_array('platform.premium',$permissions,true)),'must_reset_password'=>(bool)$record['force_password_reset']]]);
+reply(['user'=>['id'=>$id,'name'=>$record['name'],'username'=>$record['username'],'email'=>$email,'is_admin'=>$isAdmin,'is_super_admin'=>(bool)$record['is_super_admin'],'role'=>$record['role'],'permissions'=>$permissions,'echo_plus'=>((bool)$record['echo_plus']||in_array('platform.premium',$permissions,true)),'echo_pro_plus'=>in_array('platform.pro_plus',$permissions,true),'must_reset_password'=>(bool)$record['force_password_reset']]]);

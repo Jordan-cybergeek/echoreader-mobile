@@ -221,6 +221,8 @@
   // ---------------------------------------------------------------------------
   var style = document.createElement('style');
   style.textContent = [
+    '.echo-ai-launch[hidden],.echo-ai-panel[hidden]{display:none!important}',
+    '.echo-ai-launch .echo-ai-plan{padding:3px 6px;border:1px solid rgba(var(--reader-accent-rgb,224,36,232),.35);border-radius:6px;color:var(--reader-highlight,#e8bbff);font:600 9px/1.2 Sora,Inter,sans-serif}',
     '.echo-ai-launch{position:fixed;right:18px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:8px;padding:12px 16px;border-radius:999px;border:1px solid #ffffff26;background:linear-gradient(135deg,#1a0630,#05030a);color:#fff;font:600 13px/1 Sora,Inter,sans-serif;letter-spacing:.02em;box-shadow:0 12px 34px #00000066;cursor:pointer}',
     '.echo-ai-launch:hover{border-color:#c000d8}',
     '.echo-ai-panel{position:fixed;right:18px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:61;width:min(380px,92vw);max-height:min(64vh,560px);display:flex;flex-direction:column;border-radius:20px;border:1px solid #ffffff1f;background:#08060d;color:#f4f1ff;box-shadow:0 24px 60px #00000099;overflow:hidden}',
@@ -281,18 +283,75 @@
   // ---------------------------------------------------------------------------
   // Ask Echo assistant
   // ---------------------------------------------------------------------------
-  var assistant = { history: [], busy: false, panel: null, log: null, input: null, send: null };
+  var assistant = { history: [], busy: false, panel: null, log: null, input: null, send: null, launch: null, owner: null, access: false, requestVersion: 0, controller: null };
+
+  function assistantUser() {
+    return typeof currentUser === 'object' && currentUser ? currentUser : null;
+  }
+  function assistantOwner() {
+    var user = assistantUser();
+    return user && user.id != null ? String(user.id) : null;
+  }
+  function assistantAllowed() {
+    var user = assistantUser();
+    var shell = document.querySelector('.app-shell');
+    var auth = document.querySelector('#auth-view');
+    return Boolean(user && user.id != null && user.echo_pro_plus === true && shell && !shell.hidden && auth && auth.hidden);
+  }
+  function clearAssistantConversation() {
+    assistant.requestVersion++;
+    if (assistant.controller) { try { assistant.controller.abort(); } catch (ignore) {} }
+    assistant.controller = null;
+    assistant.history = [];
+    assistant.busy = false;
+    if (assistant.input) assistant.input.value = '';
+    if (assistant.send) assistant.send.disabled = true;
+    if (assistant.log) {
+      var hint = document.createElement('div');
+      hint.className = 'echo-ai-hint';
+      hint.textContent = 'Ask for a chapter recap, a word meaning, or help choosing what to read next.';
+      assistant.log.replaceChildren(hint);
+    }
+  }
+  function syncAssistantAccess() {
+    var owner = assistantOwner();
+    var allowed = assistantAllowed();
+    if (owner !== assistant.owner || (assistant.access && !allowed)) {
+      clearAssistantConversation();
+      if (assistant.panel) assistant.panel.hidden = true;
+    }
+    assistant.owner = owner;
+    assistant.access = allowed;
+    if (assistant.launch) {
+      assistant.launch.hidden = !allowed;
+      assistant.launch.disabled = !allowed;
+      assistant.launch.setAttribute('aria-expanded', String(Boolean(allowed && assistant.panel && !assistant.panel.hidden)));
+    }
+    if (assistant.panel) {
+      if (!allowed) assistant.panel.hidden = true;
+      if ('inert' in assistant.panel) assistant.panel.inert = !allowed;
+    }
+    if (assistant.send) assistant.send.disabled = !allowed || assistant.busy;
+    return allowed;
+  }
+  window.syncEchoAssistantAccess = syncAssistantAccess;
 
   function assistantOpen() {
-    if (!assistant.panel) return;
+    if (!syncAssistantAccess() || !assistant.panel) return;
     assistant.panel.hidden = false;
-    if (assistant.input) setTimeout(function () { assistant.input.focus(); }, 40);
+    assistant.launch.setAttribute('aria-expanded', 'true');
+    var owner = assistant.owner;
+    if (assistant.input) setTimeout(function () {
+      if (owner === assistantOwner() && assistantAllowed() && !assistant.panel.hidden) assistant.input.focus();
+    }, 40);
   }
-
   function assistantClose() {
     if (assistant.panel) assistant.panel.hidden = true;
+    if (assistant.launch) {
+      assistant.launch.setAttribute('aria-expanded', 'false');
+      if (assistantAllowed() && !assistant.launch.hidden) assistant.launch.focus({ preventScroll: true });
+    }
   }
-
   function assistantBubble(role, text) {
     if (!assistant.log) return;
     var node = document.createElement('div');
@@ -302,14 +361,19 @@
     assistant.log.scrollTop = assistant.log.scrollHeight;
     return node;
   }
-
+  function assistantRequestCurrent(owner, version) {
+    return version === assistant.requestVersion && owner === assistant.owner && owner === assistantOwner() && assistantAllowed();
+  }
   function assistantSend() {
-    if (!assistant.input || assistant.busy) return;
+    if (!syncAssistantAccess() || !assistant.input || assistant.busy) return;
     var text = assistant.input.value.trim();
     if (!text) return;
     assistant.input.value = '';
     assistantBubble('user', text);
-    var thinking = assistantBubble('bot', 'Thinking…');
+    var thinking = assistantBubble('bot', 'Thinking\u2026');
+    var owner = assistant.owner;
+    var version = ++assistant.requestVersion;
+    assistant.controller = typeof AbortController === 'function' ? new AbortController() : null;
     assistant.busy = true;
     if (assistant.send) assistant.send.disabled = true;
     var book = null;
@@ -317,27 +381,40 @@
       var current = state.books.find(function (item) { return item.id === state.player; });
       book = current ? current.title : '';
     } catch (ignore) {}
-    fetch('/api/ai.php?action=chat', {
-      method: 'POST',
-      credentials: 'same-origin',
+    var options = {
+      method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: text, history: assistant.history.slice(-6), book: book || '' })
-    }).then(function (response) {
+    };
+    if (assistant.controller) options.signal = assistant.controller.signal;
+    return fetch('/api/ai.php?action=chat', options).then(function (response) {
       return response.json().catch(function () { return {}; }).then(function (data) {
-        if (!response.ok) throw new Error(data.error || 'The assistant is not available right now.');
+        if (!assistantRequestCurrent(owner, version)) { syncAssistantAccess(); return null; }
+        if (!response.ok) {
+          if (data && data.code === 'pro_plus_required') {
+            // A server denial takes precedence over an older account snapshot.
+            assistantUser().echo_pro_plus = false;
+            syncAssistantAccess();
+          }
+          throw new Error(data.error || 'The assistant is not available right now.');
+        }
         return data;
       });
     }).then(function (data) {
+      if (!data || !assistantRequestCurrent(owner, version)) return;
       var answer = String(data.answer || '').trim() || 'I could not find an answer for that.';
       if (thinking) thinking.textContent = answer;
       assistant.history.push({ role: 'user', content: text }, { role: 'assistant', content: answer });
       if (assistant.history.length > 16) assistant.history = assistant.history.slice(-16);
       if (assistant.log) assistant.log.scrollTop = assistant.log.scrollHeight;
     }).catch(function (error) {
-      if (thinking) thinking.textContent = error.message;
+      if (!assistantRequestCurrent(owner, version)) { syncAssistantAccess(); return; }
+      if (thinking && (!error || error.name !== 'AbortError')) thinking.textContent = error && error.message ? error.message : 'The assistant is not available right now.';
     }).then(function () {
+      if (version !== assistant.requestVersion || owner !== assistant.owner) return;
       assistant.busy = false;
-      if (assistant.send) assistant.send.disabled = false;
+      assistant.controller = null;
+      if (assistant.send) assistant.send.disabled = !assistantAllowed();
     });
   }
 
@@ -345,7 +422,13 @@
     var launch = document.createElement('button');
     launch.type = 'button';
     launch.className = 'echo-ai-launch';
-    launch.innerHTML = '<span aria-hidden="true">✦</span> Ask Echo';
+    launch.hidden = true;
+    launch.disabled = true;
+    launch.setAttribute('aria-label', 'Ask Echo - EchoReader Pro Plus');
+    launch.setAttribute('aria-controls', 'echo-assistant-panel');
+    launch.setAttribute('aria-expanded', 'false');
+    launch.title = 'Ask Echo - included with EchoReader Pro Plus';
+    launch.innerHTML = '<span aria-hidden="true">&#10022;</span><span>Ask Echo</span><small class="echo-ai-plan">Pro Plus</small>';
     launch.addEventListener('click', function () {
       if (!assistant.panel) return;
       if (assistant.panel.hidden) assistantOpen(); else assistantClose();
@@ -353,12 +436,14 @@
 
     var panel = document.createElement('section');
     panel.className = 'echo-ai-panel';
+    panel.id = 'echo-assistant-panel';
     panel.hidden = true;
-    panel.setAttribute('aria-label', 'Ask Echo assistant');
-    panel.innerHTML = '<div class="echo-ai-head"><div><b>Ask Echo</b><small>Questions about a book, or your reading</small></div><button type="button" class="echo-ai-close" aria-label="Close assistant">×</button></div>'
+    panel.setAttribute('aria-label', 'Ask Echo - EchoReader Pro Plus assistant');
+    panel.innerHTML = '<div class="echo-ai-head"><div><b>Ask Echo</b><small>EchoReader Pro Plus &middot; Your reading assistant</small></div><button type="button" class="echo-ai-close" aria-label="Close assistant">&times;</button></div>'
       + '<div class="echo-ai-log"><div class="echo-ai-hint">Ask for a chapter recap, a word meaning, or help choosing what to read next.</div></div>'
-      + '<form class="echo-ai-form"><input type="text" maxlength="1500" placeholder="Ask about your book…" aria-label="Your question"><button type="submit">Send</button></form>';
+      + '<form class="echo-ai-form"><input type="text" maxlength="1500" placeholder="Ask about your book&#8230;" aria-label="Your question"><button type="submit">Send</button></form>';
     panel.querySelector('.echo-ai-close').addEventListener('click', assistantClose);
+    assistant.launch = launch;
     assistant.panel = panel;
     assistant.log = panel.querySelector('.echo-ai-log');
     assistant.input = panel.querySelector('input');
@@ -367,21 +452,24 @@
       event.preventDefault();
       assistantSend();
     });
-
     document.body.appendChild(launch);
     document.body.appendChild(panel);
-
-    var shell = document.querySelector('.app-shell');
-    var sync = function () {
-      var active = !!shell && !shell.hidden;
-      launch.hidden = !active;
-      if (!active) assistantClose();
-    };
-    sync();
-    if (shell && typeof MutationObserver === 'function') {
-      new MutationObserver(sync).observe(shell, { attributes: true, attributeFilter: ['hidden'] });
+    syncAssistantAccess();
+    if (typeof MutationObserver === 'function') {
+      var observer = new MutationObserver(syncAssistantAccess);
+      ['.app-shell', '#auth-view'].forEach(function (selector) {
+        var element = document.querySelector(selector);
+        if (element) observer.observe(element, { attributes: true, attributeFilter: ['hidden'] });
+      });
     }
-    window.addEventListener('hashchange', sync);
+    window.addEventListener('hashchange', syncAssistantAccess);
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && assistant.panel && !assistant.panel.hidden && !document.querySelector('dialog[open]')) {
+        event.preventDefault();
+        event.stopPropagation();
+        assistantClose();
+      }
+    }, true);
   }
 
   // ---------------------------------------------------------------------------

@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 const appSource = fs.readFileSync(new URL('../web-app/app.js', import.meta.url), 'utf8');
 const parsed = ts.createSourceFile('app.js', appSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-const functionNames = new Set(['speechChunks', 'playbackText', 'estimateDuration', 'publishNarrationPosition', 'beginNarrationChunk', 'speakVoiceAt', 'playFromPosition', 'playFromCharacter', 'closeReader', 'pausePlayback', 'toggleSpeech', 'stopPlayback', 'currentPlayerPosition', 'runPlaybackTimer']);
+const functionNames = new Set(['deviceSpeechSynthesis', 'speechChunks', 'playbackText', 'estimateDuration', 'publishNarrationPosition', 'beginNarrationChunk', 'speakVoiceAt', 'playFromPosition', 'playFromCharacter', 'closeReader', 'pausePlayback', 'toggleSpeech', 'stopPlayback', 'currentPlayerPosition', 'runPlaybackTimer']);
 const functions = parsed.statements.filter(node => ts.isFunctionDeclaration(node) && functionNames.has(node.name?.text)).map(node => node.getText(parsed));
 assert.equal(functions.length, functionNames.size, 'All tested functions come directly from app.js');
 const backdropHandler = parsed.statements.find(node => node.getText(parsed).startsWith("document.querySelector('#reader-dialog').addEventListener('click'"));
@@ -30,7 +30,7 @@ const context = {
     speak(utterance) { recorded.utterances.push(utterance); }
   },
   SpeechSynthesisUtterance: class { constructor(value) { this.text = value; } },
-  nativeVoice: () => false,
+  nativeVoice: () => false, nativeBookAvailable: () => false, nativeBookCurrent: () => false,
   nativeVoiceStop: () => { recorded.stopped++; },
   stopPlaybackTimer: () => {}, stopVoiceWatchdog: () => {}, startVoiceWatchdog: () => {},
   voiceFor: () => ({ name: 'Test voice', lang: 'pt-PT' }),

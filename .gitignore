@@ -9,3 +9,6 @@ dist
 .tmp
 .cloud-attachments
 .freebuff
+
+# Generated Android phone-test assets and binaries
+android-test/.build/

@@ -7,7 +7,7 @@
 .reader-ui .library-options-trigger:hover, .reader-ui .library-options-trigger[aria-expanded="true"] { border-color: var(--reader-accent, #e024e8); color: var(--reader-highlight, #f3b0f4); }
 .reader-ui .library-options-trigger:focus-visible { outline: 2px solid var(--reader-accent, #e024e8); outline-offset: 3px; }
 .reader-ui .library-options-reader { width: 36px; min-width: 36px; height: 36px; border-radius: 10px; }
-.reader-ui .library-book-menu { position: fixed; z-index: 250; padding: 6px; border: 1px solid #ffffff29; border-radius: 13px; background: var(--card, #0b0a11); color: var(--text, #f4f2fa); box-shadow: 0 12px 48px #000b; }
+.reader-ui .library-book-menu { position: fixed; z-index: 250; max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 6px; border: 1px solid #ffffff29; border-radius: 13px; background: var(--card, #0b0a11); color: var(--text, #f4f2fa); box-shadow: 0 12px 48px #000b; }
 .reader-ui .library-book-menu [role="menuitem"] { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 8px; text-align: left; background: transparent; color: inherit; font: 500 12px/1.4 var(--sans, sans-serif); cursor: pointer; }
 .reader-ui .library-book-menu [role="menuitem"]:hover, .reader-ui .library-book-menu [role="menuitem"]:focus-visible { outline: none; background: rgba(var(--reader-accent-rgb, 224,36,232), .12); }
 .reader-ui .library-book-menu [role="menuitem"].is-destructive { margin-top: 4px; border-top: 1px solid #ffffff14; color: #ff98b3; }

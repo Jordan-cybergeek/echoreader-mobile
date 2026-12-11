@@ -1,4 +1,4 @@
-/* Book deletion is confirmed before it changes the account library. */
+/* Book menus keep personal collections and confirmed deletion in one place. */
 (function () {
   'use strict';
 
@@ -60,6 +60,11 @@
     if (!inReader) actions.push(['read', 'Read book']);
     var isPlaying = typeof playbackActive !== 'undefined' && playbackActive && appState().player === book.id;
     actions.push(['listen', isPlaying ? 'Pause narration' : 'Listen']);
+    var value = appState();
+    var favorite = Array.isArray(value.favorites) && value.favorites.includes(book.id);
+    var saved = Array.isArray(value.savedBookIds) && value.savedBookIds.includes(book.id);
+    actions.push(['favorite', favorite ? 'Remove from Favorites' : 'Add to Favorites']);
+    actions.push(['save', saved ? 'Remove from Saved' : 'Save for later']);
     actions.push(['delete', 'Delete book']);
     actions.forEach(function (entry) {
       var button = document.createElement('button');
@@ -70,7 +75,9 @@
       if (entry[0] === 'delete') {
         button.className = 'is-destructive';
         button.innerHTML = trashIcon();
-      } else if (typeof uiIcon === 'function') button.innerHTML = uiIcon(entry[0] === 'read' ? 'library' : isPlaying ? 'pause' : 'play', 17);
+      } else if (entry[0] === 'favorite') {
+        button.innerHTML = '<svg class="ui-icon" width="17" height="17" viewBox="0 0 24 24" fill="' + (favorite ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4L2.8 9.7l6.4-.9z"/></svg>';
+      } else if (typeof uiIcon === 'function') button.innerHTML = uiIcon(entry[0] === 'save' ? 'bookmark' : entry[0] === 'read' ? 'library' : isPlaying ? 'pause' : 'play', 17);
       var label = document.createElement('span');
       label.textContent = entry[1];
       button.append(label);
@@ -129,7 +136,7 @@
     confirmation.innerHTML = '<div class="library-delete-dialog-content"><span class="library-delete-symbol" aria-hidden="true">' + trashIcon() + '</span>' +
       '<h2 id="delete-book-heading">Delete book?</h2>' +
       '<p id="delete-book-description">Are you sure you want to delete <strong data-deletion-title></strong> from your EchoReader library?</p>' +
-      '<p class="library-delete-note">This removes its saved reading position and favourites entry. Your original file on your device stays untouched. Linked reading plans keep their progress.</p>' +
+      '<p class="library-delete-note">This removes its reading position and its entries in Favorites and Saved. Your original file on your device stays untouched. Linked reading plans keep their progress.</p>' +
       '<div class="library-delete-confirm-actions"><button type="button" class="btn" data-cancel-book-delete>Cancel</button><button type="button" class="btn library-delete-confirm" data-confirm-book-delete>Delete book</button></div></div>';
     document.body.append(confirmation);
     confirmation.querySelector('[data-cancel-book-delete]').addEventListener('click', closeConfirmation);
@@ -161,6 +168,7 @@
     var wasPlaying = value.player === id;
     value.books = value.books.filter(function (item) { return item.id !== id; });
     value.favorites = (Array.isArray(value.favorites) ? value.favorites : []).filter(function (item) { return item !== id; });
+    value.savedBookIds = (Array.isArray(value.savedBookIds) ? value.savedBookIds : []).filter(function (item) { return item !== id; });
     if (value.readerPositions && typeof value.readerPositions === 'object') delete value.readerPositions[id];
     value.plans = (Array.isArray(value.plans) ? value.plans : []).map(function (plan) {
       return plan.bookId === id ? Object.assign({}, plan, { bookId: '' }) : plan;
@@ -185,6 +193,18 @@
     if (!dialog.open) dialog.showModal();
     dialog.querySelector('[data-cancel-book-delete]').focus();
   }
+  function toggleCollection(book, key, trigger) {
+    if (typeof canEditPersonalLibrary === 'function' ? !canEditPersonalLibrary() : !mayEdit()) return;
+    var value = appState();
+    if (!value || !['favorites', 'savedBookIds'].includes(key)) return;
+    var entries = Array.isArray(value[key]) ? value[key] : [];
+    var alreadyAdded = entries.includes(book.id);
+    value[key] = alreadyAdded ? entries.filter(function (id) { return id !== book.id; }) : Array.from(new Set(entries.concat(book.id)));
+    if (typeof save === 'function') save();
+    if (typeof render === 'function') render();
+    restoreFocus(trigger);
+    if (typeof notify === 'function') notify((alreadyAdded ? 'Removed from ' : 'Added to ') + (key === 'favorites' ? 'Favorites.' : 'Saved.'));
+  }
   document.addEventListener('click', function (event) {
     var action = event.target.closest('[data-library-book-action]');
     if (action) {
@@ -197,6 +217,8 @@
       if (!book) return;
       if (chosen === 'read' && typeof openReader === 'function') openReader(book.id);
       else if (chosen === 'listen' && typeof toggleSpeech === 'function') { toggleSpeech(book.id); restoreFocus(trigger); }
+      else if (chosen === 'favorite') toggleCollection(book, 'favorites', trigger);
+      else if (chosen === 'save') toggleCollection(book, 'savedBookIds', trigger);
       else if (chosen === 'delete') requestDeletion(book, trigger);
       return;
     }
