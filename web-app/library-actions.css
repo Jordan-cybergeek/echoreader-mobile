@@ -1,0 +1,30 @@
+.reader-ui .library-book-item { position: relative; min-width: 0; }
+.reader-ui .library-book-item > .book-card { min-width: 0; }
+.reader-ui .library-options-trigger { display: inline-flex; align-items: center; justify-content: center; width: 40px; min-width: 40px; height: 40px; padding: 7px; border: 1px solid #ffffff35; border-radius: 50%; background: #08070de6; color: #f4f1fa; cursor: pointer; box-shadow: 0 3px 12px #0007; }
+.reader-ui .library-book-item > .library-options-trigger { position: absolute; top: 7px; right: 7px; z-index: 2; }
+.reader-ui .library-discover-book { position: relative; }
+.reader-ui .library-discover-book > .library-options-trigger { position: absolute; top: 13px; right: 13px; z-index: 2; }
+.reader-ui .library-options-trigger:hover, .reader-ui .library-options-trigger[aria-expanded="true"] { border-color: var(--reader-accent, #e024e8); color: var(--reader-highlight, #f3b0f4); }
+.reader-ui .library-options-trigger:focus-visible { outline: 2px solid var(--reader-accent, #e024e8); outline-offset: 3px; }
+.reader-ui .library-options-reader { width: 36px; min-width: 36px; height: 36px; border-radius: 10px; }
+.reader-ui .library-book-menu { position: fixed; z-index: 250; padding: 6px; border: 1px solid #ffffff29; border-radius: 13px; background: var(--card, #0b0a11); color: var(--text, #f4f2fa); box-shadow: 0 12px 48px #000b; }
+.reader-ui .library-book-menu [role="menuitem"] { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 8px; text-align: left; background: transparent; color: inherit; font: 500 12px/1.4 var(--sans, sans-serif); cursor: pointer; }
+.reader-ui .library-book-menu [role="menuitem"]:hover, .reader-ui .library-book-menu [role="menuitem"]:focus-visible { outline: none; background: rgba(var(--reader-accent-rgb, 224,36,232), .12); }
+.reader-ui .library-book-menu [role="menuitem"].is-destructive { margin-top: 4px; border-top: 1px solid #ffffff14; color: #ff98b3; }
+.reader-ui .library-delete-dialog { width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); padding: 0; border: 1px solid #ffffff26; border-radius: 22px; background: var(--card, #0b0a11); color: var(--text, #f4f2fa); box-shadow: 0 24px 90px #000b; overflow: auto; }
+.reader-ui .library-delete-dialog::backdrop { background: #020106b8; backdrop-filter: blur(5px); }
+.reader-ui .library-delete-dialog-content { padding: 26px; }
+.reader-ui .library-delete-symbol { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid #ff6b9145; border-radius: 13px; background: #ff537912; color: #ff8eac; }
+.reader-ui .library-delete-symbol .ui-icon { width: 21px; height: 21px; }
+.reader-ui .library-delete-dialog h2 { margin: 19px 0 12px; font: 600 22px/1.3 var(--sans, sans-serif); letter-spacing: -.03em; }
+.reader-ui .library-delete-dialog p { margin: 0 0 15px; font: 400 13px/1.7 var(--sans, sans-serif); overflow-wrap: anywhere; }
+.reader-ui .library-delete-dialog p strong { font-weight: 600; }
+.reader-ui .library-delete-dialog .library-delete-note { color: var(--muted, #aaa6b7); font-size: 11px; }
+.reader-ui .library-delete-confirm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.reader-ui .library-delete-confirm-actions .btn { min-height: 42px; }
+.reader-ui .library-delete-confirm-actions .library-delete-confirm { border-color: #dd436a; background: #c92d56; color: #fff; box-shadow: none; }
+.reader-ui .library-delete-confirm-actions .library-delete-confirm:hover { border-color: #fa6a90; background: #df3f6a; }
+@media (max-width: 430px) {
+  .reader-ui .library-delete-dialog-content { padding: 22px; }
+  .reader-ui .library-delete-confirm-actions { display: grid; grid-template-columns: 1fr 1fr; }
+}

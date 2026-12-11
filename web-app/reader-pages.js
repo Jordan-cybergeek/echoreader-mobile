@@ -154,6 +154,7 @@
       saveReadingState();
     }
     updatePage();
+    if (window.readerMotion && typeof window.readerMotion.pageChanged === 'function') window.readerMotion.pageChanged(active.copy, advancing ? 1 : -1);
     if (advancing && soundEnabled() && typeof playUiSound === 'function') playUiSound('page');
     return true;
   }

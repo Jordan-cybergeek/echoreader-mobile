@@ -5,6 +5,26 @@ $userId = require_user_id();
 $isAdmin = user_has_permission($userId,'support.view');
 if(!$isAdmin&&!user_has_permission($userId,'platform.support'))reply(['error'=>'Your current access level does not allow support messages.'],403);
 
+// The header bell checks only this account's unread messages. Unlike opening a
+// conversation, this route must never change its read status.
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'unread') {
+    $count = $pdo->prepare('SELECT COUNT(*) FROM messages WHERE user_id = ? AND sender_is_admin = 1 AND sender_id <> ? AND read_by_user_at IS NULL');
+    $count->execute([$userId, $userId]);
+    $query = $pdo->prepare('SELECT id, message_body, created_at FROM messages WHERE user_id = ? AND sender_is_admin = 1 AND sender_id <> ? AND read_by_user_at IS NULL ORDER BY id DESC LIMIT 50');
+    $query->execute([$userId, $userId]);
+    reply([
+        'unread_count' => (int)$count->fetchColumn(),
+        'messages' => array_map(static function (array $message): array {
+            return [
+                'id' => (int)$message['id'],
+                'from' => 'support',
+                'body' => $message['message_body'],
+                'created_at' => $message['created_at'],
+            ];
+        }, $query->fetchAll()),
+    ]);
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $threadUserId = $isAdmin ? max(0, (int)($_GET['user_id'] ?? 0)) : $userId;
     if ($threadUserId < 1) {

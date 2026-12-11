@@ -5,15 +5,16 @@
   const PREVIEW_KEY = 'echo-reader-design-preview-v1';
 
   function exampleState() {
-    const exampleBooks = samples.map((book, index) => ({
+    const importedExamples = samples.map((book, index) => ({
       ...book,
       text: index === 2 ? Array.from({ length: 8 }, (_, chapter) => `Reading sample ${chapter + 1}\n\n${book.text}`).join('\n\n') : book.text,
       isUserBook: true,
       format: 'txt',
       progress: [0, 42, 18, 0, 0, 0][index] || 0,
       mood: ['Mysterious', 'Atmospheric', 'Restful', 'Thoughtful', 'Hopeful', 'Atmospheric'][index],
-    }));
-    const selected = exampleBooks.find((book) => book.id === 'quiet') || exampleBooks[0];
+    })).filter((book) => book.id !== 'shadow' && book.id !== 'quiet');
+    const exampleBooks = importedExamples.concat(createEchoReaderSampleBooks());
+    const selected = exampleBooks.find((book) => book.id === 'echo-sample-quiet') || exampleBooks[0];
     return {
       books: exampleBooks,
       plans: [{
@@ -46,6 +47,9 @@
       importSound: true,
       notificationSound: true,
       readerPositions: {},
+      starterBooksVersion: 1,
+      deletedStarterBookIds: [],
+      readerNotifications: [],
     };
   }
 
@@ -54,11 +58,27 @@
     const saved = JSON.parse(sessionStorage.getItem(PREVIEW_KEY) || 'null');
     if (saved && Array.isArray(saved.books) && Array.isArray(saved.plans)) {
       previewState = { ...previewState, ...saved, ...readerThemeState(saved) };
+      // Earlier preview fixtures labelled these two sample titles as imports.
+      // Convert only those known fixtures; preserve files added by the tester.
+      if (!Number(saved.starterBooksVersion)) {
+        const sampleIds = { shadow: 'echo-sample-shadow', quiet: 'echo-sample-quiet' };
+        previewState.books = previewState.books.filter((book) => !sampleIds[book.id]);
+        previewState.favorites = (previewState.favorites || []).map((id) => sampleIds[id] || id);
+        previewState.player = sampleIds[previewState.player] || previewState.player;
+        previewState.plans = previewState.plans.map((plan) => ({ ...plan, bookId: sampleIds[plan.bookId] || plan.bookId }));
+        previewState.starterBooksVersion = 0;
+        ensureEchoReaderSamples(previewState);
+        const narrated = previewState.books.find((book) => book.id === previewState.player);
+        if (narrated) previewState.playerDuration = estimateDuration(playbackText(narrated));
+        const routeId = decodeURIComponent(location.hash.slice('#read/'.length));
+        if (location.hash.startsWith('#read/') && sampleIds[routeId]) history.replaceState(null, '', location.pathname + location.search + '#read/' + sampleIds[routeId]);
+      }
+
     }
   } catch (ignore) {}
 
   if (new URLSearchParams(location.search).get('empty') === '1') {
-    previewState = { ...exampleState(), books: [], plans: [], favorites: [], player: null, playerPosition: 0, playerDuration: 0 };
+    previewState = { ...exampleState(), books: [], plans: [], favorites: [], player: null, playerPosition: 0, playerDuration: 0, starterBooksVersion: 1, deletedStarterBookIds: ['echo-sample-shadow', 'echo-sample-quiet'] };
   }
 
   currentUser = null;

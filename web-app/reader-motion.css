@@ -1,0 +1,98 @@
+/* Short feedback motions, kept separate from the reader's colour themes. */
+.reader-ui :is(button, .bottom-nav a) {
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease,
+    box-shadow 150ms ease, opacity 150ms ease, transform 150ms ease, scale 150ms ease;
+}
+.reader-ui button:not(:disabled):active,
+.reader-ui .bottom-nav a:active { scale: .98; }
+.reader-ui .player-play:active { transform: none; }
+.reader-ui .bottom-nav a { transition-duration: 180ms; }
+
+.reader-ui .library-book-menu {
+  transform-origin: top right;
+  animation: reader-menu-reveal 150ms cubic-bezier(.2, .7, .25, 1) both;
+}
+.reader-ui :is(.library-delete-dialog, .reader-notification-dialog, .reader-dialog)[open] {
+  animation: reader-dialog-reveal 170ms ease-out both;
+}
+.reader-ui .reader-tour-bubble { animation: reader-dialog-reveal 160ms ease-out both; }
+@keyframes reader-menu-reveal {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes reader-dialog-reveal { from { opacity: 0; } to { opacity: 1; } }
+
+/* These decorative bars describe playback activity, not measured sound levels. */
+.reader-ui #player .reader-player-wave {
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+  flex: 0 0 19px; width: 19px; height: 13px; overflow: hidden;
+}
+.reader-ui #player .reader-player-wave > i {
+  display: block; flex: 0 0 2px; width: 2px; height: 10px; margin: 0;
+  border: 0; border-radius: 2px; background: var(--reader-accent, #e024e8);
+  box-shadow: none; transform: scaleY(.35); transform-origin: center;
+  animation: none;
+}
+.reader-ui #player .reader-player-wave > i:nth-child(2),
+.reader-ui #player .reader-player-wave > i:nth-child(4) { height: 8px; }
+.reader-ui #player .reader-player-wave > i:nth-child(1),
+.reader-ui #player .reader-player-wave > i:nth-child(5) { height: 6px; }
+.reader-ui #player[data-playback-state="playing"][data-motion-playing="true"]:not([hidden]) .reader-player-wave > i {
+  background: var(--reader-accent, #e024e8); box-shadow: none;
+  animation: reader-playing-wave 880ms ease-in-out infinite;
+}
+.reader-ui #player[data-playback-state="playing"][data-motion-playing="true"] .reader-player-wave > i:nth-child(2) { animation-delay: -270ms; }
+.reader-ui #player[data-playback-state="playing"][data-motion-playing="true"] .reader-player-wave > i:nth-child(3) { animation-delay: -440ms; }
+.reader-ui #player[data-playback-state="playing"][data-motion-playing="true"] .reader-player-wave > i:nth-child(4) { animation-delay: -110ms; }
+.reader-ui #player[data-playback-state="playing"][data-motion-playing="true"] .reader-player-wave > i:nth-child(5) { animation-delay: -570ms; }
+.reader-ui.reader-motion-background #player .reader-player-wave > i,
+.reader-ui:has(dialog[open]) #player .reader-player-wave > i,
+.reader-ui #player[hidden] .reader-player-wave > i { animation-play-state: paused !important; }
+@keyframes reader-playing-wave {
+  0%, 100% { transform: scaleY(.3); }
+  45% { transform: scaleY(1); }
+}
+
+/* Successful imports get one brief check, away from the player and navigation. */
+.reader-ui .reader-import-success {
+  position: fixed; z-index: 110; top: calc(94px + env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right)); display: flex; align-items: center;
+  gap: 10px; max-width: min(340px, calc(100vw - 32px)); padding: 12px 16px;
+  border: 1px solid rgba(var(--reader-accent-rgb, 224,36,232), .28);
+  border-radius: 13px; background: var(--card, #101018); color: var(--text, #f2faff);
+  box-shadow: 0 8px 28px #0006; font: 500 12px/1.5 var(--sans, sans-serif);
+  pointer-events: none; animation: reader-import-reveal 180ms ease-out both;
+}
+.reader-ui .reader-import-success-check {
+  width: 24px; height: 24px; flex: 0 0 24px; color: var(--reader-accent, #e024e8);
+}
+.reader-ui .reader-import-success-check polyline {
+  stroke-dasharray: 26; stroke-dashoffset: 0;
+  animation: reader-import-check 220ms ease-out both;
+}
+.reader-ui .reader-import-success-text { min-width: 0; overflow-wrap: anywhere; }
+@keyframes reader-import-reveal {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes reader-import-check { from { stroke-dashoffset: 26; } to { stroke-dashoffset: 0; } }
+
+@media (hover: hover) and (pointer: fine) {
+  .reader-ui .book-card .cover { transition: filter 180ms ease; }
+  .reader-ui .book-card:hover .cover { filter: brightness(1.035); }
+}
+@media (max-width: 700px) {
+  .reader-ui .reader-import-success { top: calc(80px + env(safe-area-inset-top)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-ui *, .reader-ui *::before, .reader-ui *::after {
+    animation: none !important; transition: none !important; scroll-behavior: auto !important;
+  }
+  .reader-ui :is(button, .bottom-nav a):active { scale: 1 !important; }
+  .reader-ui button:hover,
+  .reader-ui .player-play:hover,
+  .reader-ui .player-play:active,
+  .reader-ui .book-card:hover,
+  .reader-ui .book-card .cover { transform: none !important; }
+  .reader-ui #player .reader-player-wave > i { transform: scaleY(.35) !important; }
+}
