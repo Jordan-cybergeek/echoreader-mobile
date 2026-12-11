@@ -37,7 +37,8 @@
       minutes: 0,
       speed: 1,
       theme: 'dark',
-      readerAccent: 'purple',
+      readerAccent: 'original',
+      readerThemeVersion: 3,
       followNarration: true,
       playerCharacter: null,
       voice: '',
@@ -52,7 +53,7 @@
   try {
     const saved = JSON.parse(sessionStorage.getItem(PREVIEW_KEY) || 'null');
     if (saved && Array.isArray(saved.books) && Array.isArray(saved.plans)) {
-      previewState = { ...previewState, ...saved };
+      previewState = { ...previewState, ...saved, ...readerThemeState(saved) };
     }
   } catch (ignore) {}
 

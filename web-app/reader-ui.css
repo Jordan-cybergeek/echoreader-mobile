@@ -1,15 +1,15 @@
 /* Reader visual system. Loaded after the original theme; admin has its own layout. */
 body.reader-ui {
-  --reader-accent: #b428ff;
-  --reader-accent-rgb: 180,40,255;
-  --reader-secondary: #e024e8;
-  --reader-secondary-rgb: 224,36,232;
-  --reader-primary: #9300e8;
-  --reader-highlight: #e8bbff;
+  --reader-accent: #e024e8;
+  --reader-accent-rgb: 224,36,232;
+  --reader-secondary: #1a5cff;
+  --reader-secondary-rgb: 26,92,255;
+  --reader-primary: #9900ff;
+  --reader-highlight: #ef4af2;
   --reader-accent-ink: #ffffff;
   --bg: #050507; --surface: #0b0b10; --card: #101018; --raised: #181821;
   --line: #252e3d; --text: #f2faff; --muted: #a6b4c5; --dim: #77889b;
-  --pink: var(--reader-secondary); --pink-dim: var(--reader-primary); --lav: var(--reader-accent); --cyan: var(--reader-accent);
+  --pink: var(--reader-accent); --pink-dim: var(--reader-primary); --lav: var(--reader-accent); --cyan: var(--reader-accent);
   --blue: var(--reader-primary); --ice: #f2faff;
   --serif: 'Sora', ui-sans-serif, system-ui, sans-serif;
   --sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
@@ -154,7 +154,16 @@ body.reader-ui {
   #splash *, .reader-ui .btn, .reader-ui .sound-switch, .reader-ui .sound-switch span { animation: none !important; transition: none !important; }
 }
 
-/* Neon purple is the default; readers may choose the blue variant in You. */
+/* Original is the default. Neon Purple and Neon Blue are optional themes. */
+body.reader-ui[data-reader-accent="purple"] {
+  --reader-accent: #b428ff;
+  --reader-accent-rgb: 180,40,255;
+  --reader-secondary: #e024e8;
+  --reader-secondary-rgb: 224,36,232;
+  --reader-primary: #9300e8;
+  --reader-highlight: #e8bbff;
+  --reader-accent-ink: #ffffff;
+}
 body.reader-ui[data-reader-accent="blue"] {
   --reader-accent: #00e5ff;
   --reader-accent-rgb: 0,229,255;
@@ -224,11 +233,82 @@ body.reader-ui {
 
 .reader-ui .reader-appearance h3 { margin: 7px 0; }
 .reader-ui .reader-appearance .subtle { font-size: 12px; margin-bottom: 0; }
-.reader-ui .reader-accent-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.reader-ui .reader-accent-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
 .reader-ui .reader-accent-option { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 13px 16px; border: 1px solid #323342; border-radius: 13px; background: #090b12; color: #b5b9c6; text-align: left; font: 500 12px var(--sans); cursor: pointer; }
 .reader-ui .reader-accent-swatch { width: 22px; height: 22px; flex: none; border: 1px solid #ffffff50; border-radius: 50%; background: #b428ff; box-shadow: 0 0 12px #b428ff60; }
+.reader-ui [data-reader-accent-choice="original"] .reader-accent-swatch { background: linear-gradient(125deg, #d818d6, #354bff); box-shadow: none; }
 .reader-ui [data-reader-accent-choice="blue"] .reader-accent-swatch { background: #00e5ff; box-shadow: 0 0 12px #00e5ff60; }
 .reader-ui .reader-accent-option[aria-checked="true"] { border-color: var(--reader-accent); color: #f2faff; background: rgba(var(--reader-accent-rgb), .09); box-shadow: 0 0 16px rgba(var(--reader-accent-rgb), .09), inset 0 0 0 1px rgba(var(--reader-accent-rgb), .12); }
 .reader-ui .reader-accent-option:hover { border-color: var(--reader-highlight); }
 .reader-ui .reader-accent-option:focus-visible { outline: 2px solid var(--reader-accent); outline-offset: 3px; }
-@media (max-width: 420px) { .reader-ui .reader-accent-option { padding-inline: 12px; gap: 9px; font-size: 11px; } }
+@media (max-width: 430px) {
+  .reader-ui .reader-accent-options { grid-template-columns: 1fr; gap: 9px; }
+  .reader-ui .reader-accent-option { min-height: 53px; padding-inline: 14px; gap: 12px; font-size: 12px; }
+}
+
+/* Original: the screenshot's near-black canvas and magenta/blue controls.
+   The neon variants retain their stronger accent borders and glow above. */
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) { --bg: #09090f; --surface: #0b0a11; --card: #0e0d15; --raised: #17151f; --line: #292632; --muted: #a29bad; --dim: #787181; background: #09090f; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .topbar { background: #09090ff5; border-color: #ffffff09; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .brand-logo { box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .searchbox { background: #101018; border-color: #ffffff12; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .searchbox .ui-icon { color: #938b9f; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .avatar { background: #26112e; color: #f6d6fa; border-color: #d818d64d; box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .eyebrow { color: #cc40d8; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .hero { background: #0b0a11; border-color: #ffffff0d; box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .hero-copy .quote { color: #beb5c9; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .cover { box-shadow: 0 12px 25px #0007, inset 2px 0 #ffffff12; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .shelf-card, body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .panel, body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .reading-overview { background: #0d0c14; border-color: #ffffff0d; box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .reading-overview .ui-icon { color: #c33fd4; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .reading-welcome { background: #0c0b12; border-color: #ffffff12; box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .reading-welcome > .ui-icon { filter: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .dropzone { background: #0c0b12; border-color: #a935bb50; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .btn { background: #17131e; border-color: #ffffff16; box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .btn.primary { background: linear-gradient(110deg, #d818d6, #354bff); border-color: #d83be45c; color: #ffffff; box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .btn.primary:hover { background: linear-gradient(110deg, #ed25e7, #5264ff); box-shadow: 0 4px 16px #a312b41a; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .muted-link { color: #e13ce9; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .progress i { background: #d721df; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .bottom-nav { background: #0b0a12f7; border-color: #ffffff12; box-shadow: 0 12px 40px #0007; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .bottom-nav a { color: #82798f; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .bottom-nav a.active, body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .bottom-nav a[aria-current="page"] { color: #f3edfa; background: transparent; box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .bottom-nav a.active .ui-icon { filter: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .bottom-nav a.active:after { content: ""; display: block; position: absolute; width: 4px; height: 4px; border-radius: 50%; bottom: 1px; left: calc(50% - 2px); background: #00e5ff; box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .sound-switch[aria-checked="true"] { background: #cc20d8; border-color: #df59e7; box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .auth-card { background: #0b0a11; border-color: #ffffff12; box-shadow: 0 24px 80px #0007; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .auth-view:not([hidden]) { background: #09090f; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .auth-tabs button.active { background: #c826de1c; color: #f4c5fa; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .design-preview-banner { background: #130f1b; color: #e744ec; border-color: #ffffff10; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .design-preview-banner span { color: #9e91ac; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .reader-accent-option[aria-checked="true"] { border-color: #d721df88; background: #d721df0b; box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .library-discover-hero, body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .reading-plans-hero { background: #0b0a11; border-color: #ffffff12; box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .library-discover-search, body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .library-discover-status select { background: #101018; border-color: #ffffff16; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .library-discover-mood { background: #0e0c15; border-color: #ffffff1a; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .library-discover-mood.is-active { color: #ed53f0; background: #d721df12; border-color: #d721df6b; box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .library-discover-book-overlay { background: #0c0814df; border-color: #ffffff30; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .reading-plans-create { background: #100d17; border-color: #ffffff12; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .reading-plans-card { background: #0d0b14; border-color: #ffffff12; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .reading-plans-card.is-complete { background: #0d1512; border-color: #47b88f28; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .reading-plans-hero-ring { background: #0e0b16; border-color: #b825cd42; box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .reading-plans-hero-art > i { box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .reading-plans-progress i { background: #d721df; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .mini-player { background: #0d0b15f7; border-color: #ffffff1a; box-shadow: 0 12px 40px #0008; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .mini-player .player-play { background: linear-gradient(125deg, #d818d6, #354bff); color: #fff; border-color: #d847e96b; box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .mini-player .player-play:hover { background: linear-gradient(125deg, #ed25e7, #5264ff); }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .mini-player .player-info .player-eyebrow { color: #b791c3; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .mini-player[data-playback-state="playing"] .player-eyebrow i { box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .mini-player .player-open { border-color: #ffffff1a; color: #bfa9cd; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .reader-dialog.reader-paged { background: #0b0a11; border-color: #ffffff1a; box-shadow: 0 20px 80px #000b; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .reader-pagination-active .reader-body { background: #0d0c13; color: #e7dfee; scrollbar-color: #5f3d6d transparent; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .reader-page-footer { background: #100c18; border-color: #ffffff12; box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .reader-page-button { background: #181020; border-color: #ffffff1a; color: #e3ccec; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) .reader-page-button.is-next { background: linear-gradient(110deg, #d818d6, #354bff); border-color: #d83be45c; color: #fff; box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) #splash { background: #09090f; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) #splash::before { background: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) #splash .splash-logo-wrap { background: #0c0b13; border-color: #b829cf36; box-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) #splash .splash-wordmark { text-shadow: none; }
+body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"]) #splash .splash-wave i { box-shadow: none; }
+
+.reader-ui .reader-accent-option > span:last-child { min-width: 0; }
+.reader-ui .reader-accent-option strong, .reader-ui .reader-accent-option small { display: block; }
+.reader-ui .reader-accent-option strong { line-height: 1.4; }
+.reader-ui .reader-accent-option small { margin-top: 3px; font-size: 10px; line-height: 1.5; color: var(--muted); }
