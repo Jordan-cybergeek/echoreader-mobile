@@ -447,7 +447,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .admin-list-heading{padding:9px 8px;color:var(--ad-muted,#aaa9b6);font-size:9px;text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid #292833}
 .admin-user-list{display:block}
 .admin-user{padding:13px 8px;border:0;border-bottom:1px solid #292833;border-radius:0;background:transparent}
-.admin-user-select{grid-column:1;margin:0;justify-content:center}
+.admin-user-select{grid-column:1;margin:0;justify-content:center;min-width:0}
+.admin-user-select-text{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .admin-user-head{grid-column:2;align-items:flex-start;flex-direction:column;gap:6px;min-width:0}
 .admin-user-head>div{min-width:0;max-width:100%}
 .admin-user-head>div strong,.admin-user-head>div a,.admin-username{overflow-wrap:anywhere}
