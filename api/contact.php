@@ -114,12 +114,11 @@ try {
 }
 
 $settings = app_mail_settings($config);
+// Website messages go to the support mailbox, never to an administrator address.
+$contactMailbox = 'info@echoreadermobile.co.za';
 $to = trim((string)($config['mail']['contact_to'] ?? ''));
 if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
-    $to = trim((string)($config['admin_email'] ?? ''));
-}
-if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
-    $to = $settings['from'];
+    $to = $contactMailbox;
 }
 
 $subject = 'Website contact: ' . $topic;
