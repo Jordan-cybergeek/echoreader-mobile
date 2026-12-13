@@ -24,7 +24,7 @@
     section.dataset.readerAppearance = '';
     section.innerHTML = '<div class="section-head"><div><span class="eyebrow">YOUR COLOUR, YOUR READING ROOM</span><h3>Colour theme</h3><p class="subtle">Keep the signature look, or choose a neon glow.</p></div></div>' +
       '<div class="reader-accent-options" role="radiogroup" aria-label="Colour theme">' +
-      '<button type="button" class="reader-accent-option" role="radio" data-reader-accent-choice="original" aria-checked="false"><span class="reader-accent-swatch" aria-hidden="true"></span><span><strong>Original</strong><small>Magenta &amp; blue &middot; default</small></span></button>' +
+      '<button type="button" class="reader-accent-option" role="radio" data-reader-accent-choice="original" aria-checked="false"><span class="reader-accent-swatch" aria-hidden="true"></span><span><strong>Original</strong><small>Neon pink &amp; blue &middot; default</small></span></button>' +
       '<button type="button" class="reader-accent-option" role="radio" data-reader-accent-choice="purple" aria-checked="false"><span class="reader-accent-swatch" aria-hidden="true"></span><span><strong>Neon Purple</strong><small>A vivid purple glow</small></span></button>' +
       '<button type="button" class="reader-accent-option" role="radio" data-reader-accent-choice="blue" aria-checked="false"><span class="reader-accent-swatch" aria-hidden="true"></span><span><strong>Neon Blue</strong><small>A cool electric glow</small></span></button></div>';
     var sounds = page.querySelector('[data-sound-preferences]');

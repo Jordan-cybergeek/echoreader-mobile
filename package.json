@@ -12,7 +12,8 @@
     "dev:app": "node scripts/serve-reader-app.mjs",
     "test:google": "node scripts/test-google-auth.mjs",
     "test:reader-router": "node scripts/test-reader-app-router.mjs",
-    "package:backend": "node scripts/package-reader-backend.mjs"
+    "package:backend": "node scripts/package-reader-backend.mjs",
+    "package:hostinger-root": "node scripts/package-hostinger-root.mjs"
   },
   "dependencies": {
     "gsap": "^3.12.5",
