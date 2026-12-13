@@ -9,7 +9,7 @@ These files were copied from that site on 10 December 2026.
 | --- | --- |
 | `bootstrap.php` | Shared setup: JSON replies, session start, database connection, permissions, table creation and migrations. Every other file includes it. |
 | `auth.php` | Sign up, sign in, sign out, account read. |
-| `google_auth.php` | Google OAuth sign-in, verified-email account linking and session creation. |
+| `google_auth.php` | Google OAuth sign-in, explicit account linking and session creation. |
 | `data.php` | Read and save the reader state (library, progress, settings) for a user. |
 | `activity.php` | Record user activity. |
 | `messages.php` | User messages. |
@@ -56,24 +56,32 @@ return [
 ];
 ```
 
-For local development, set `google_redirect_uri` to
-`http://127.0.0.1:8000/api/google_auth.php` and `google_app_url` to
-`http://127.0.0.1:8000/web-app/`. Register that exact redirect URI in Google
+For local development, run `npm run dev:app`, set `google_redirect_uri` to
+`http://127.0.0.1:5180/api/google_auth.php` and `google_app_url` to
+`http://127.0.0.1:5180/`. Register that exact redirect URI in Google
 Cloud Console under an OAuth 2.0 Web client. For production, use the HTTPS API
 callback URL shown above. The client secret belongs only in this private PHP
 config file; never put it in `web-app/` or commit it.
 
 The login and registration screens share the **Continue with Google** button.
 Google sign-in uses OAuth state and PKCE, accepts only Google-verified email
-addresses, links an existing account with the same verified email, and creates
-a regular Echo Reader account for a new address. The API automatically adds the
-Google subject column to existing databases.
+addresses and creates a regular Echo Reader account for a new address. Existing
+accounts are not linked just because their email matches: linking requires an
+existing signed-in Echo Reader session and a matching Google identity. The API
+automatically adds the Google subject column to existing databases.
+
+For the complete private-config, local server and hosting setup, read
+[`docs/google-sign-in-setup.md`](../docs/google-sign-in-setup.md). The static design
+preview (`npm run dev:reader`, port 5179) does not execute PHP or provide sign-in.
+`ECHOREADER_CONFIG_FILE` can point at a private config outside the public web root;
+the `.private/config.php` location above is the compatibility fallback and needs
+web access denied.
 
 4. Open the site once. `bootstrap.php` creates the tables it needs
    (`users`, `user_data`, `user_sessions`, `login_attempts`, `password_reset_tokens`,
    `email_delivery`, `user_notifications`, `platform_notifications`, `admin_audit`
    and the other admin tables) and adds new columns when a new version needs them.
-5. Sign up once, then set `is_admin = 1` on that row in `users` to open the admin screens.
+5. To create the first administrator, set `admin_email` to an address you control, sign up with that address and complete its email verification. The matching verified account is then promoted. Leave `admin_email` blank when no automatic first-admin promotion is wanted.
 
 Keep `public_html/.private/` out of any public copy of the site. It holds the database password.
 

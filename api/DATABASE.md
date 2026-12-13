@@ -29,6 +29,12 @@ public_html/.private/config.php
 `api/` sits in `public_html/`, so `bootstrap.php` looks one folder up plus `/.private/`.
 If the file is missing, every endpoint answers HTTP 503 with "Account services are temporarily unavailable".
 
+Alternatively, set `ECHOREADER_CONFIG_FILE` to the absolute path of a config file
+outside the public web directory. This is preferred where the host supports it.
+The compatibility `.private/` directory must deny all web access. See the
+[Google sign-in setup guide](../docs/google-sign-in-setup.md) for the local PHP
+account server and Google configuration.
+
 Create the file with this content:
 
 ```php

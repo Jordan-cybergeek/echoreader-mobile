@@ -125,8 +125,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .auth-google:hover { filter:brightness(.96); transform:translateY(-1px); }
 .auth-google:focus-visible { outline:2px solid var(--cyan); outline-offset:3px; }
 .auth-google svg { display:block; width:19px; height:19px; flex:none; }
+.auth-google[aria-disabled="true"] { cursor:wait; opacity:.58; filter:saturate(.45); transform:none; }
+.auth-google.is-unavailable { cursor:not-allowed; }
 .account-card { display:grid; justify-items:end; gap:5px; font-size:11px; text-align:right; }
 .account-card .muted-link { padding:3px 0; }
+.account-card .muted-link[aria-disabled="true"] { color:var(--dim); cursor:not-allowed; }
+.google-account-connected { color:var(--cyan); }
 .admin-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-top:24px; }
 .admin-stat { min-height:116px; padding:17px; border:1px solid #7b2cbf35; border-radius:16px; background:linear-gradient(145deg,#17131d,#0b0b10); }
 .admin-stat>span,.admin-stat>small { display:block; color:var(--muted); font-size:10px; letter-spacing:.06em; }

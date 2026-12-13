@@ -5,6 +5,8 @@ dist
 *.local
 .deploy.env
 .env
+.private/*
+!.private/.htaccess
 .DS_Store
 .tmp
 .cloud-attachments

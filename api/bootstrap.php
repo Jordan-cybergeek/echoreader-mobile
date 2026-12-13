@@ -47,12 +47,30 @@ function require_same_origin(): void
 
 function account_base_url(array $config = []): string
 {
-    $configured = (string)($config['base_url'] ?? '');
-    $host = $configured !== '' ? (string)parse_url($configured, PHP_URL_HOST) : '';
-    if ($host === '') {
-        $host = (string)($_SERVER['SERVER_NAME'] ?? '');
+    $configured = trim((string)($config['base_url'] ?? ''));
+    if ($configured !== '') {
+        if (strlen($configured) > 2048 || preg_match('/[\x00-\x20\x7f]/', $configured)) {
+            return '';
+        }
+        $parts = parse_url($configured);
+        if (!is_array($parts) || !isset($parts['scheme'], $parts['host'])
+            || isset($parts['user']) || isset($parts['pass'])
+            || array_key_exists('query', $parts) || array_key_exists('fragment', $parts)) {
+            return '';
+        }
+        $scheme = strtolower((string)$parts['scheme']);
+        $host = strtolower((string)$parts['host']);
+        $loopback = in_array(trim($host, '[]'), ['localhost', '127.0.0.1', '::1'], true);
+        if ($scheme !== 'https' && !($scheme === 'http' && $loopback)) {
+            return '';
+        }
+        $hostForUrl = str_contains($host, ':') && !str_starts_with($host, '[') ? '[' . $host . ']' : $host;
+        $port = isset($parts['port']) ? ':' . (int)$parts['port'] : '';
+        $path = rtrim((string)($parts['path'] ?? ''), '/');
+        return $scheme . '://' . $hostForUrl . $port . $path;
     }
-    $host = strtolower(trim($host));
+
+    $host = strtolower(trim((string)($_SERVER['SERVER_NAME'] ?? '')));
     if ($host === '' || !preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/i', $host)) {
         return '';
     }
@@ -149,6 +167,8 @@ function require_user_id(): int
 $isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
     || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
 session_name('echo_reader_session');
+ini_set('session.use_strict_mode', '1');
+ini_set('session.use_only_cookies', '1');
 session_set_cookie_params([
     'lifetime' => 0,
     'path' => '/',
@@ -159,11 +179,16 @@ session_set_cookie_params([
 session_start();
 
 try {
-    $configPath = dirname(__DIR__) . '/.private/config.php';
+    $configuredPath = getenv('ECHOREADER_CONFIG_FILE');
+    $configPath = is_string($configuredPath) && trim($configuredPath) !== ''
+        ? trim($configuredPath) : dirname(__DIR__) . '/.private/config.php';
     if (!is_file($configPath)) {
         throw new RuntimeException('Private database configuration is missing.');
     }
     $config = require $configPath;
+    if (!is_array($config)) {
+        throw new RuntimeException('Private database configuration must return an array.');
+    }
     $dsn = sprintf('mysql:host=%s;dbname=%s;charset=utf8mb4', $config['host'], $config['name']);
     $pdo = new PDO($dsn, $config['user'], $config['password'], [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -611,9 +636,9 @@ try {
     foreach ($permissionCatalog as $key => $description) $permissionInsert->execute([$key,$description]);
     $configuredAdminEmail = strtolower(trim((string)($config['admin_email'] ?? '')));
     if ($configuredAdminEmail !== '') {
-        $promote = $pdo->prepare("UPDATE users SET is_admin=1,is_super_admin=1,role='super_admin' WHERE LOWER(email)=?");
+        $promote = $pdo->prepare("UPDATE users SET is_admin=1,is_super_admin=1,role='super_admin' WHERE LOWER(email)=? AND email_verified_at IS NOT NULL");
         $promote->execute([$configuredAdminEmail]);
-        $rootUser=$pdo->prepare('SELECT id FROM users WHERE LOWER(email)=?');$rootUser->execute([$configuredAdminEmail]);$rootId=(int)$rootUser->fetchColumn();
+        $rootUser=$pdo->prepare('SELECT id FROM users WHERE LOWER(email)=? AND email_verified_at IS NOT NULL');$rootUser->execute([$configuredAdminEmail]);$rootId=(int)$rootUser->fetchColumn();
         if($rootId>0){$pdo->prepare("DELETE ur FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=? AND r.role_key<>'super_admin'")->execute([$rootId]);$rootRole=$pdo->prepare("INSERT IGNORE INTO user_roles (user_id,role_id) SELECT ?,id FROM roles WHERE role_key='super_admin'");$rootRole->execute([$rootId]);}
     }
     $pdo->exec("UPDATE users SET role=CASE WHEN is_super_admin=1 THEN 'super_admin' WHEN is_admin=1 THEN 'admin' WHEN echo_plus=1 THEN 'premium_user' ELSE 'standard_user' END
