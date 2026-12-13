@@ -1,21 +1,7 @@
-import { useEffect, useState } from "react";
 import { FOOTER_LINKS, SOCIAL_LINKS, type SocialLink } from "../data";
 import { Logo } from "./Logo";
 
-type Legal = "Privacy Policy" | "Terms and Conditions";
-
 export function Footer() {
-  const [legal, setLegal] = useState<Legal | null>(null);
-
-  useEffect(() => {
-    if (!legal) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setLegal(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [legal]);
-
   return (
     <footer className="footer">
       <div className="container footer__in">
@@ -44,16 +30,8 @@ export function Footer() {
 
         <div className="footer__col">
           <h3>Legal</h3>
-          <button type="button" className="footer__link" onClick={() => setLegal("Privacy Policy")}>
-            Privacy Policy
-          </button>
-          <button
-            type="button"
-            className="footer__link"
-            onClick={() => setLegal("Terms and Conditions")}
-          >
-            Terms and Conditions
-          </button>
+          <a href="/privacy.html">Privacy Policy</a>
+          <a href="/terms.html">Terms of Service</a>
         </div>
 
         <div className="footer__col">
@@ -79,31 +57,6 @@ export function Footer() {
         <span>Designed for people who listen.</span>
       </div>
 
-      {legal && (
-        <div className="modal" role="presentation" onClick={() => setLegal(null)}>
-          <div
-            className="modal__card"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="legal-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <span className="eyebrow">{legal}</span>
-            <h2 id="legal-title">{legal}</h2>
-            <p>
-              Our full {legal.toLowerCase()} is being finalised and will be published here before
-              EchoReader launches. For anything you need in the meantime, use the{" "}
-              <a href="#contact" onClick={() => setLegal(null)}>
-                contact form
-              </a>
-              .
-            </p>
-            <button type="button" className="btn btn--primary btn--sm" onClick={() => setLegal(null)}>
-              Close
-            </button>
-          </div>
-        </div>
-      )}
     </footer>
   );
 }

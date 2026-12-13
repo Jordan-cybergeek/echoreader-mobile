@@ -1,0 +1,104 @@
+<?php
+declare(strict_types=1);
+
+// Local-only router for `npm run dev:app`. Production routing is handled by
+// Hostinger; this file deliberately exposes only the reader and public APIs.
+$root = dirname(__DIR__);
+$webRoot = $root . DIRECTORY_SEPARATOR . 'web-app';
+$apiRoot = $root . DIRECTORY_SEPARATOR . 'api';
+$requestUri = (string)($_SERVER['REQUEST_URI'] ?? '/');
+$rawPath = explode('?', $requestUri, 2)[0];
+
+function router_reply(int $status, string $body, string $type = 'text/plain; charset=utf-8'): never
+{
+    http_response_code($status);
+    header('Content-Type: ' . $type);
+    header('X-Content-Type-Options: nosniff');
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') {
+        echo $body;
+    }
+    exit;
+}
+
+if (preg_match('/%(?![0-9a-fA-F]{2})/', $rawPath) === 1) {
+    router_reply(400, 'Invalid path.');
+}
+
+$path = rawurldecode($rawPath);
+if ($path === '' || $path[0] !== '/' || str_contains($path, "\0") || str_contains($path, '\\')) {
+    router_reply(400, 'Invalid path.');
+}
+$segments = array_values(array_filter(explode('/', $path), static fn(string $part): bool => $part !== ''));
+foreach ($segments as $segment) {
+    if ($segment === '.' || $segment === '..' || str_starts_with($segment, '.')) {
+        router_reply(403, 'Not available.');
+    }
+}
+
+if (str_starts_with($path, '/api/')) {
+    $publicApi = [
+        'account_admin.php', 'activity.php', 'admin_features.php', 'admin.php',
+        'ai.php', 'auth.php', 'contact.php', 'data.php', 'google_auth.php',
+        'messages.php', 'notifications.php', 'recovery.php',
+    ];
+    $name = substr($path, strlen('/api/'));
+    if (!in_array($name, $publicApi, true)) {
+        router_reply(404, 'Not found.');
+    }
+    $target = $apiRoot . DIRECTORY_SEPARATOR . $name;
+    if (!is_file($target)) {
+        router_reply(404, 'Not found.');
+    }
+    $_SERVER['SCRIPT_NAME'] = '/api/' . $name;
+    $_SERVER['PHP_SELF'] = '/api/' . $name;
+    $_SERVER['SCRIPT_FILENAME'] = $target;
+    require $target;
+    exit;
+}
+
+$method = (string)($_SERVER['REQUEST_METHOD'] ?? 'GET');
+if ($method !== 'GET' && $method !== 'HEAD') {
+    header('Allow: GET, HEAD');
+    router_reply(405, 'Method not allowed.');
+}
+
+$relative = $path === '/' ? 'index.html' : ltrim($path, '/');
+$target = realpath($webRoot . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative));
+$canonicalWebRoot = realpath($webRoot);
+if ($target === false || $canonicalWebRoot === false || !is_file($target)) {
+    router_reply(404, 'Not found.');
+}
+$prefix = rtrim($canonicalWebRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+if (!str_starts_with($target, $prefix)) {
+    router_reply(403, 'Not available.');
+}
+
+$types = [
+    'html' => 'text/html; charset=utf-8',
+    'css' => 'text/css; charset=utf-8',
+    'js' => 'text/javascript; charset=utf-8',
+    'mjs' => 'text/javascript; charset=utf-8',
+    'json' => 'application/json; charset=utf-8',
+    'svg' => 'image/svg+xml',
+    'jpg' => 'image/jpeg',
+    'jpeg' => 'image/jpeg',
+    'png' => 'image/png',
+    'webp' => 'image/webp',
+    'ico' => 'image/x-icon',
+    'woff' => 'font/woff',
+    'woff2' => 'font/woff2',
+    'mp3' => 'audio/mpeg',
+    'mpeg' => 'audio/mpeg',
+];
+$extension = strtolower((string)pathinfo($target, PATHINFO_EXTENSION));
+if (!isset($types[$extension])) {
+    router_reply(403, 'Not available.');
+}
+header('Content-Type: ' . $types[$extension]);
+header('Content-Length: ' . (string)filesize($target));
+header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+if ($method === 'GET') {
+    readfile($target);
+}
+exit;

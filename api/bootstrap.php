@@ -289,6 +289,10 @@ try {
         'session_version' => 'ALTER TABLE users ADD COLUMN session_version INT UNSIGNED NOT NULL DEFAULT 1',
         'is_super_admin' => 'ALTER TABLE users ADD COLUMN is_super_admin TINYINT(1) NOT NULL DEFAULT 0',
         'google_subject' => 'ALTER TABLE users ADD COLUMN google_subject VARCHAR(255) NULL DEFAULT NULL',
+        'terms_accepted_at' => 'ALTER TABLE users ADD COLUMN terms_accepted_at DATETIME NULL DEFAULT NULL',
+        'terms_version' => 'ALTER TABLE users ADD COLUMN terms_version VARCHAR(20) NULL DEFAULT NULL',
+        'privacy_acknowledged_at' => 'ALTER TABLE users ADD COLUMN privacy_acknowledged_at DATETIME NULL DEFAULT NULL',
+        'privacy_version' => 'ALTER TABLE users ADD COLUMN privacy_version VARCHAR(20) NULL DEFAULT NULL',
     ];
     foreach ($userMigrations as $column => $sql) {
         if (!in_array($column, $userColumns, true)) {

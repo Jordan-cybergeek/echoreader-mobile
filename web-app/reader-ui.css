@@ -324,3 +324,56 @@ body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"
 .reader-ui .reader-accent-option strong, .reader-ui .reader-accent-option small { display: block; }
 .reader-ui .reader-accent-option strong { line-height: 1.4; }
 .reader-ui .reader-accent-option small { margin-top: 3px; font-size: 10px; line-height: 1.5; color: var(--muted); }
+
+.reader-ui .auth-view:not([hidden]) { position: relative; isolation: isolate; }
+.reader-ui .auth-view:not([hidden])::before,
+.reader-ui .auth-view:not([hidden])::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  width: min(45vw, 380px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(34px);
+  opacity: .55;
+  pointer-events: none;
+  animation: reader-auth-glow 14s ease-in-out infinite alternate;
+}
+.reader-ui .auth-view:not([hidden])::before {
+  top: 5%;
+  left: 4%;
+  background: radial-gradient(circle, rgba(var(--reader-accent-rgb), .23), transparent 68%);
+}
+.reader-ui .auth-view:not([hidden])::after {
+  right: 4%;
+  bottom: 4%;
+  background: radial-gradient(circle, rgba(var(--reader-secondary-rgb), .22), transparent 68%);
+  animation-delay: -7s;
+}
+.reader-ui .auth-card {
+  position: relative;
+  z-index: 1;
+  animation: reader-auth-card-enter 560ms cubic-bezier(.2,.8,.2,1) both;
+}
+.reader-ui .auth-brand img { animation: reader-auth-mark-enter 620ms cubic-bezier(.2,.8,.2,1) both; }
+.reader-ui .auth-tabs button { transition: color 160ms ease, background-color 180ms ease, box-shadow 180ms ease; }
+.reader-ui #auth-form > label { animation: reader-auth-field-enter 380ms ease-out both; }
+.reader-ui #auth-form > label:nth-of-type(1) { animation-delay: 80ms; }
+.reader-ui #auth-form > label:nth-of-type(2) { animation-delay: 140ms; }
+.reader-ui #auth-form > label:nth-of-type(3) { animation-delay: 200ms; }
+@keyframes reader-auth-card-enter {
+  from { opacity: 0; transform: translateY(16px) scale(.985); filter: blur(5px); }
+  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+@keyframes reader-auth-mark-enter {
+  from { opacity: 0; transform: scale(.78) rotate(-8deg); }
+  to { opacity: 1; transform: scale(1) rotate(0); }
+}
+@keyframes reader-auth-field-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes reader-auth-glow {
+  from { transform: translate3d(-10px, -7px, 0) scale(.96); }
+  to { transform: translate3d(12px, 9px, 0) scale(1.05); }
+}

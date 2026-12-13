@@ -17,7 +17,7 @@ await new Promise(resolve => reservation.close(resolve));
 const address = `http://127.0.0.1:${port}`;
 const portablePhp = path.join(root, '.tmp', 'php-runtime', 'php.exe');
 const php = process.env.PHP_BIN || (existsSync(portablePhp) ? portablePhp : 'php');
-const server = spawn(php, ['-S', `127.0.0.1:${port}`, '-t', path.join(root, 'web-app'), path.join(root, 'scripts/reader-dev-router.php')], {
+const server = spawn(php, ['-S', `127.0.0.1:${port}`, '-t', path.join(root, 'web-app'), path.join(root, 'scripts/reader-dev-router')], {
   cwd: root, windowsHide: true, shell: false, stdio: ['ignore', 'ignore', 'pipe'],
   env: { ...process.env, ECHOREADER_CONFIG_FILE: path.join(root, '.tmp', `missing-router-config-${randomUUID()}.php`) },
 });

@@ -62,7 +62,7 @@ console.log('Private config file found. Its contents and database connection are
 if (args.has('--check')) process.exit(0);
 
 const address = `127.0.0.1:${port}`;
-const server = spawn(php, ['-S', address, '-t', path.join(root, 'web-app'), path.join(root, 'scripts', 'reader-dev-router.php')], {
+const server = spawn(php, ['-S', address, '-t', path.join(root, 'web-app'), path.join(root, 'scripts', 'reader-dev-router')], {
   cwd: root, stdio: 'inherit', windowsHide: true, shell: false,
 });
 server.once('spawn', () => {
