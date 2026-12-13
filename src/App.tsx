@@ -1,3 +1,4 @@
+import { Contact } from "./components/Contact";
 import { Download } from "./components/Download";
 import { EchoPlus } from "./components/EchoPlus";
 import { Footer } from "./components/Footer";
@@ -20,6 +21,7 @@ export default function App() {
         <Pricing />
         <SampleStory />
         <HowItWorks />
+        <Contact />
         <Download />
       </main>
       <Footer />

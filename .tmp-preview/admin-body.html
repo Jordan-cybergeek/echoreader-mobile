@@ -1,0 +1,84 @@
+<div class="admin-shell">
+  <aside class="admin-sidebar">
+    <a class="admin-brand" href="#home"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" alt=""><span>Echo Reader<small>ADMIN CONSOLE</small></span></a>
+    <div class="admin-identity"><span class="admin-avatar">J</span><span><b>Jordan Kafunda wetou</b><small>Administrator</small></span></div>
+    <div class="admin-side-label">WORKSPACE</div>
+    <button class="admin-nav active">◈ <span>Overview</span></button>
+    <button class="admin-nav">♙ <span>User accounts</span></button>
+    <button class="admin-nav">↻ <span>Email &amp; recovery</span></button>
+    <button class="admin-nav">◆ <span>Roles &amp; permissions</span></button>
+    <div class="admin-side-label">ACCOUNT</div>
+    <a class="admin-nav" href="#you">↗ <span>Back to app</span></a>
+    <div class="admin-side-foot">Private admin dashboard<br><span>Echo Reader</span></div>
+  </aside>
+  <main class="admin-main">
+    <header class="admin-topline">
+      <div><div class="admin-breadcrumb">DASHBOARDS <span>/</span> ACCOUNT MANAGEMENT</div><h1>Account management</h1><p>Manage users, access, verification, recovery and account history.</p></div>
+      <button class="btn small">↻ &nbsp;Refresh</button>
+    </header>
+    <section id="admin-overview" class="admin-kpis"><div class="admin-kpi-grid">
+      <div class="admin-card admin-stat"><span>TOTAL ACCOUNTS</span><strong>128</strong><small>+6 this week</small></div>
+      <div class="admin-card admin-stat"><span>ACTIVE READERS</span><strong>94</strong><small>72% of accounts</small></div>
+      <div class="admin-card admin-stat"><span>ECHO PLUS MEMBERS</span><strong>21</strong><small>16% of accounts</small></div>
+      <div class="admin-card admin-stat"><span>SUPPORT TICKETS</span><strong>3</strong><small>1 escalated</small></div>
+      <div class="admin-card admin-stat"><span>AI SPEND THIS MONTH</span><strong>$0.02<small> / $5.00</small></strong><small>543 characters</small></div>
+    </div></section>
+    <div class="admin-analytics-grid" id="admin-analytics">
+      <section class="admin-card admin-chart-card">
+        <div class="admin-card-head"><div><span class="admin-kicker">READER ACTIVITY</span><h2>Active readers</h2></div><span class="admin-chart-legend"><i></i> Active <i class="legend-new"></i> New users</span></div>
+        <div class="admin-chart"><svg viewBox="0 0 640 210"><line class="chart-grid" x1="28" x2="612" y1="28" y2="28"></line><polyline class="chart-line" points="28,150 200,90 400,120 612,60"></polyline></svg></div>
+      </section>
+      <section class="admin-card admin-chart-card">
+        <div class="admin-card-head"><div><span class="admin-kicker">PLANS</span><h2>Plan mix</h2></div></div>
+        <div class="admin-donut-row"><div class="admin-donut" style="--donut:conic-gradient(#e024e8 0% 60%,#00e5ff 60% 100%)"><div><strong>128</strong><span>Total</span></div></div><ul class="admin-donut-legend"><li><i style="--legend:#e024e8"></i><span>Free readers</span><b>107</b></li><li><i style="--legend:#00e5ff"></i><span>Echo Plus</span><b>21</b></li></ul></div>
+      </section>
+    </div>
+    <section class="admin-card admin-users-card" id="admin-users-section">
+      <div class="admin-card-head admin-users-head"><div><span class="admin-kicker">USERS</span><h2>User accounts <small>128 total</small></h2></div>
+        <div class="admin-filter-row"><label class="admin-search"><input placeholder="Search users"><span class="sr-only">Search</span></label><select id="admin-sort"><option>Newest first</option></select><select id="admin-role-filter"><option>All roles</option></select><button class="btn small" type="button" data-admin-filter-reset>Clear filters</button></div>
+      </div>
+      <div class="admin-bulk-toolbar"><label><input type="checkbox"> Select visible</label><select id="admin-bulk-action"><option>Choose bulk action</option></select><button class="btn small">Apply</button><span id="admin-selected-count">0 selected</span><button class="btn small">Clear selection</button></div>
+      <div class="admin-table-wrap">
+        <div class="admin-list-heading" aria-hidden="true"><span>Select</span><span>User</span><span>Account details</span><span>Actions</span></div>
+        <div class="admin-user-list" id="admin-users">
+          <article class="admin-user">
+            <label class="admin-user-select" title="Select account"><input type="checkbox"><span class="admin-user-select-text">Select account</span></label>
+            <div class="admin-user-head"><div><strong>Jordan Kafunda wetou <small>#1</small></strong><a href="mailto:jordankafundawetou@gmail.com">jordankafundawetou@gmail.com</a><span class="admin-username">@jordan</span></div><span class="tag">Administrator</span></div>
+            <div class="admin-user-stats"><span class="admin-status-tag is-active">active</span><span>Verified</span><span>Joined 1 Dec 2026</span><span>Last login 11 Dec 2026</span><span>12 actions / 30d</span><span>1 active sessions</span><span>Reset not required</span></div>
+            <div class="admin-user-actions"><button class="btn small primary">View profile</button><button class="btn small">Messages</button><button class="btn small">Grant Echo Plus</button><button class="btn small">Send reset link</button><button class="btn small">Force logout</button><span class="subtle">Your administrator account</span></div>
+          </article>
+          <article class="admin-user">
+            <label class="admin-user-select" title="Select account"><input type="checkbox"><span class="admin-user-select-text">Select account</span></label>
+            <div class="admin-user-head"><div><strong>Thandi Mokoena <small>#2</small></strong><a href="mailto:thandi.mokoena@example.co.za">thandi.mokoena@example.co.za</a><span class="admin-username">@thandi</span></div><span class="tag">Reader</span></div>
+            <div class="admin-user-stats"><span class="admin-status-tag is-suspended">suspended</span><span>Unverified</span><span>Joined 4 Dec 2026</span><span>Last login 9 Dec 2026</span><span>2 actions / 30d</span><span>0 active sessions</span><span>Reset required</span></div>
+            <div class="admin-user-actions"><button class="btn small primary">View profile</button><button class="btn small">Messages</button><button class="btn small">Grant Echo Plus</button><button class="btn small">Send reset link</button><button class="btn small">Force logout</button></div>
+          </article>
+        </div>
+      </div>
+    </section>
+    <section class="admin-card admin-users-card admin-feature-panel" id="admin-support-center">
+      <div class="admin-card-head"><div><span class="admin-kicker">USER ASSISTANCE</span><h2>Support centre</h2></div><div><select id="feature-ticket-filter"><option>All tickets</option></select><button class="btn small">Create ticket</button></div></div>
+      <div class="admin-detail-list">
+        <article><strong>Cannot hear the reading voice</strong><span>11 Dec 2026 14:02 · open</span><p>The voice stops after the first page on my phone.</p><small>jordankafundawetou@gmail.com</small></article>
+      </div>
+    </section>
+    <section class="admin-card admin-users-card admin-feature-panel" id="admin-security-center">
+      <div class="admin-card-head"><div><span class="admin-kicker">SECURITY</span><h2>Security centre</h2></div><button class="btn small">Refresh</button></div>
+      <p class="admin-footnote">Recent failed and successful logins for every account.</p>
+      <h3>Audit history</h3>
+      <div class="admin-filter-row"><input type="number" placeholder="Admin ID"><input type="number" placeholder="User ID"><input placeholder="Action type"><label>From<input type="date"></label><label>To<input type="date"></label><button class="btn small">Apply filters</button></div>
+      <div class="admin-detail-list"><article><strong>login_failed · jordankafundawetou@gmail.com</strong><span>11 Dec 2026 18:00 · 41.13.22.9</span><p>A login attempt failed with the wrong password.</p></article></div>
+    </section>
+    <section class="admin-card admin-users-card admin-feature-panel" id="admin-moderation-center">
+      <div class="admin-card-head"><div><span class="admin-kicker">MODERATION</span><h2>Warnings &amp; access restrictions</h2></div><button class="btn small" type="button">Warning history</button></div>
+      <form class="feature-form"><label>User ID<input type="number"></label><label>Action<select><option>Issue warning</option></select></label><label class="admin-form-wide">Warning message<textarea></textarea></label><button class="btn small primary" type="submit">Apply moderation action</button></form>
+    </section>
+  </main>
+  <aside class="admin-right-rail">
+    <div class="admin-rail-head"><h2>Live activity <span class="admin-live-dot"></span></h2></div>
+    <div class="admin-feed">
+      <div class="admin-feed-item"><span class="feed-icon">◈</span><div><strong>New account created</strong><p>Thandi Mokoena joined from a phone.</p><time>11 Dec 2026 17:55</time></div></div>
+      <div class="admin-feed-item"><span class="feed-icon feed-support">✉</span><div><strong>Support message</strong><p>Cannot hear the reading voice on my phone.</p><time>11 Dec 2026 14:02</time></div></div>
+    </div>
+  </aside>
+</div>
