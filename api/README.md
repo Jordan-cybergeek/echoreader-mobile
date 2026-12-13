@@ -42,6 +42,18 @@ return [
     'password' => 'your-database-password',
     'admin_email' => 'you@your-domain',     // optional, this user becomes super admin
     'mail_from' => 'no-reply@your-domain',  // optional, used by password reset mail
+    // Login details for outgoing mail. Without these the API falls back to
+    // PHP mail(), which most inboxes treat as spam. Use a real mailbox on
+    // your own domain, for example info@your-domain on Hostinger.
+    'mail' => [
+        'from' => 'info@your-domain',
+        'from_name' => 'Echo Reader',
+        'smtp_host' => 'smtp.hostinger.com',
+        'smtp_port' => 465,
+        'smtp_secure' => 'ssl',      // ssl for port 465, tls for port 587
+        'smtp_user' => 'info@your-domain',
+        'smtp_pass' => 'your-mailbox-password',
+    ],
     'base_url' => 'https://your-domain',    // optional, used in reset links
     'google_client_id' => 'your-client-id.apps.googleusercontent.com',
     'google_client_secret' => 'your-client-secret',

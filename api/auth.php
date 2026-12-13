@@ -4,17 +4,8 @@ require __DIR__ . '/bootstrap.php';
 
 function auth_send_verification(PDO $pdo, array $config, int $userId, string $email, string $token): bool
 {
-    $from = trim((string)($config['mail_from'] ?? ''));
-    if ($from === '' || !filter_var($from, FILTER_VALIDATE_EMAIL)) {
-        $host = preg_replace('/[^a-z0-9.-]/i', '', (string)($_SERVER['SERVER_NAME'] ?? 'localhost'));
-        $from = 'no-reply@' . ($host !== '' ? $host : 'localhost');
-    }
     $link = account_base_url($config) . '/#verify?token=' . rawurlencode($token);
-    $headers = "From: Echo Reader <{$from}>\r\nContent-Type: text/plain; charset=UTF-8\r\n";
-    $sent = @mail($email, 'Verify your Echo Reader email', "Confirm your email address within 24 hours:\n{$link}\n", $headers);
-    $log = $pdo->prepare('INSERT INTO email_delivery (user_id,email,message_type,status,provider,failure_detail) VALUES (?,?,?,?,?,?)');
-    $log->execute([$userId,$email,'email_verification',$sent?'accepted':'failed','php_mail',$sent?null:'Mail transport did not accept the message.']);
-    return $sent;
+    return app_send_mail($pdo, $config, $userId, $email, 'email_verification', 'Verify your Echo Reader email', "Confirm your email address within 24 hours:\n{$link}\n");
 }
 
 $action = (string)($_GET['action'] ?? 'me');

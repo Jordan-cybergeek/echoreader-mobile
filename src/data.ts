@@ -333,4 +333,22 @@ export const FOOTER_LINKS = [
   { label: "EchoPlus", href: "#echoplus" },
   { label: "Pricing", href: "#pricing" },
   { label: "Download", href: "#download" },
+  { label: "Contact", href: "#contact" },
+];
+
+/**
+ * Contact form delivery. Messages are stored and emailed by the Echo Reader API,
+ * so the support address is never shown in the page.
+ */
+export const CONTACT_ENDPOINT =
+  "https://welcomed-firebrick-dunlin-77.hostingersite.com/api/contact.php";
+
+export const CONTACT_TOPICS = [
+  "General question",
+  "Account and sign-in",
+  "App support",
+  "Press",
+  "Partnerships",
+  "Privacy and legal",
+  "Something else",
 ];

@@ -9,6 +9,7 @@ dist
 !.private/.htaccess
 .DS_Store
 .tmp
+.tmp-preview/
 .cloud-attachments
 .freebuff
 

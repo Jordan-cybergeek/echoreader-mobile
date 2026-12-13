@@ -4,8 +4,6 @@ import { Logo } from "./Logo";
 
 type Legal = "Privacy Policy" | "Terms and Conditions";
 
-const CONTACT_EMAIL = "info@echoreadermobile.co.za";
-
 export function Footer() {
   const [legal, setLegal] = useState<Legal | null>(null);
 
@@ -60,7 +58,7 @@ export function Footer() {
 
         <div className="footer__col">
           <h3>Contact</h3>
-          <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+          <a href="#contact">Send us a message</a>
           <ul className="footer__socials">
             {SOCIAL_LINKS.map((link) => (
               <li key={link.icon}>
@@ -94,8 +92,11 @@ export function Footer() {
             <h2 id="legal-title">{legal}</h2>
             <p>
               Our full {legal.toLowerCase()} is being finalised and will be published here before
-              EchoReader launches. For anything you need in the meantime, write to{" "}
-              <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+              EchoReader launches. For anything you need in the meantime, use the{" "}
+              <a href="#contact" onClick={() => setLegal(null)}>
+                contact form
+              </a>
+              .
             </p>
             <button type="button" className="btn btn--primary btn--sm" onClick={() => setLegal(null)}>
               Close
