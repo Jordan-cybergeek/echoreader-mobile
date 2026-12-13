@@ -1,0 +1,28 @@
+{
+  "background_color": "#57106e",
+  "description": "Echo Reader is a quiet place for reading, listening and building a lasting reading ritual.",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "Echo Reader - Book Reader",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "Echo Reader",
+  "start_url": "/",
+  "theme_color": "#0d058e",
+  "icons": [
+    {
+      "src": "https://welcomed-firebrick-dunlin-77.hostingersite.com/echo-reader-logo.jpeg?v=echo-reader-dashboard-17",
+      "type": "image/jpeg",
+      "sizes": "1024x1024",
+      "isSquare": true,
+      "isPng": false,
+      "isWebp": false,
+      "isJpg": true,
+      "width": 1024,
+      "is512x512": false,
+      "is256x256": false,
+      "is192x192": false
+    }
+  ],
+  "id": "echoreader_glo"
+}
