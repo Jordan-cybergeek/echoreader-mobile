@@ -28,7 +28,7 @@ function cover(book, extra = '') {
   </div>`;
  }
  if (book.cover) {
-  return `<div class="cover ${extra} has-cover-image"><img class="cover-image" src="${esc(book.cover)}" alt=""></div>`;
+  return `<div class="cover ${extra} has-cover-image photo-jacket"><img class="cover-image" src="${esc(book.cover)}" alt=""><span class="cover-rings"></span></div>`;
  }
  const palette = ['#264e55', '#574576', '#82453d', '#304e72', '#635034', '#375848'];
  const index = Array.from(String(book.title)).reduce((sum, char) => sum + char.codePointAt(0), 0);
@@ -430,7 +430,7 @@ function refreshReaderTransport(){
  button.innerHTML=uiIcon(playing?'pause':'play',16)+' '+label;
  button.setAttribute('aria-label',label+' narration');
 }
-function openReader(id,paged=false){const b=state.books.find(x=>x.id===id);if(!b)return;activeBook=b;const d=document.querySelector('#reader-dialog');document.querySelector('#reader-content').innerHTML=`<div class="reader-head"><strong>${esc(b.title)}</strong><div class="reader-toolbar"><select id="reader-voice" aria-label="Reading voice">${voiceOptions()}</select><select id="reader-speed" aria-label="Narration speed">${[0.75,0.9,1,1.1,1.25,1.5].map(x=>`<option value="${x}" ${state.speed===x?'selected':''}>${x}×</option>`).join('')}</select><button class="btn small primary" data-listen="${esc(b.id)}">${uiIcon('play',16)} Listen</button><button class="btn small" data-close-reader>Done</button></div></div><article class="reader-body">${paged && b.text?'':esc(b.text||'This book has no readable text yet. Import a .epub, .txt, .md or .pdf book to read it here.')}</article>`;if(!d.open)d.showModal();refreshReaderTransport();if(typeof mountLibraryActions==='function')mountLibraryActions()}
+function openReader(id,paged=false){const b=state.books.find(x=>x.id===id);if(!b)return;activeBook=b;const d=document.querySelector('#reader-dialog');document.querySelector('#reader-content').innerHTML=`<div class="reader-head"><strong>${esc(b.title)}</strong><div class="reader-toolbar"><select id="reader-voice" aria-label="Reading voice">${voiceOptions()}</select><select id="reader-speed" aria-label="Narration speed">${[0.75,0.9,1,1.1,1.25,1.5].map(x=>`<option value="${x}" ${state.speed===x?'selected':''}>${x}×</option>`).join('')}</select><button class="btn small primary" data-listen="${esc(b.id)}">${uiIcon('play',16)} Listen</button><button class="btn small" data-close-reader>Close</button></div></div><article class="reader-body">${paged && b.text?'':esc(b.text||'This book has no readable text yet. Import a .epub, .txt, .md or .pdf book to read it here.')}</article>`;if(!d.open)d.showModal();refreshReaderTransport();if(typeof mountLibraryActions==='function')mountLibraryActions()}
 function hideSplash(){try{if(window.echoHideSplash)window.echoHideSplash()}catch{}}
 function notify(s){if(typeof recordReaderNotification==='function')recordReaderNotification(s);playUiSound('notification');const t=document.querySelector('#toast');t.textContent=s;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600)}
 function openBook(id){const b=state.books.find(x=>x.id===id);if(!b)return;state.sessions++;save();trackActivity('book_open',b.title);location.hash=`read/${encodeURIComponent(id)}`}

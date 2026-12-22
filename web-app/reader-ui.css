@@ -177,6 +177,7 @@ body.reader-ui {
   background: radial-gradient(ellipse at 4% 2%, rgba(var(--reader-secondary-rgb), 0.067), transparent 34rem),
     radial-gradient(ellipse at 98% 24%, rgba(var(--reader-accent-rgb), 0.063), transparent 36rem), #050507;
 }
+body.reader-ui[data-reader-accent="blue"] { background: #000; }
 .reader-ui .topbar { background: #050507f2; border-color: rgba(var(--reader-accent-rgb), 0.125); }
 .reader-ui .brand-logo { box-shadow: 0 0 18px rgba(var(--reader-accent-rgb), 0.208), 0 0 28px rgba(var(--reader-secondary-rgb), 0.094); }
 .reader-ui .searchbox { background: #0b1018; border-color: rgba(var(--reader-accent-rgb), 0.141); }

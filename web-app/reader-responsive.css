@@ -334,7 +334,8 @@ body.reader-ui #player [data-elapsed] { color: #cccbd6; }
 .reader-ui .photo-jacket img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:brightness(.65); }
 .reader-ui .photo-jacket .cover-title { position:relative; z-index:2; color:white; text-shadow:0 1px 5px #000; }
 .reader-ui .photo-jacket .cover-rings {
-  z-index:1; border-color:#fff9e4; pointer-events:none;
+  position:absolute; width:68%; aspect-ratio:1; right:-5%; bottom:-22%;
+  z-index:1; border:1px solid #fff9e4; border-radius:50%; pointer-events:none;
   box-shadow:none; filter:drop-shadow(0 1px 2px #0008);
 }
 .photo-jacket .cover-rings::before,.photo-jacket .cover-rings::after {
@@ -345,6 +346,18 @@ body.reader-ui #player [data-elapsed] { color: #cccbd6; }
 .reader-ui .photo-credit a { color:inherit; text-decoration:underline; }
 .home-current-book > .photo-credit { grid-column:1/-1; }
 .reader-ui #player .photo-credit { text-align:center; }
+.reader-ui[data-reader-accent="purple"] { color-scheme:dark; --bg:#09090f; --surface:#111116; --card:#14131a; --raised:#1c1a22; --line:#ffffff20; --text:#f5f2fa; --muted:#c4bdcc; --dim:#a49baa; --reader-highlight:#c47aff; color:#f5f2fa; background:#09090f; }
+body.reader-ui[data-reader-accent="purple"] { background:#000; }
+.reader-ui[data-reader-accent="purple"] :is(.app-shell:not(.is-admin),.topbar,.searchbox,.hero,.shelf-card,.panel,.reading-overview,.reading-welcome,.dropzone,.bottom-nav,.mini-player,.home-current-book,.home-empty,.profile-hero,.metric,.library-empty,.library-discover-hero,.library-discover-search,.library-discover-status select,.library-discover-mood,.library-discover-empty,.reading-plans-empty,.reading-plans-create,.reading-plans-card,.reading-plans-linked-book,.reading-plans-plan-icon,.reader-accent-option,.reader-dialog,.cover-picker,.import-cover-choice,.reader-tour-bubble,.reader-page-footer,.reader-pagination-active .reader-body,.book-opening,.library-book-menu,.library-delete-dialog,.reader-settings-sheet,.echo-ai-panel,.design-preview-banner,.auth-view,.auth-card,#splash) { color:#f5f2fa; background:#111116!important; background-image:none!important; border-color:#ffffff20; box-shadow:none; }
+.reader-ui[data-reader-accent="purple"] .app-shell:not(.is-admin) *, .reader-ui[data-reader-accent="purple"] :is(.reader-dialog,.reader-tour-bubble,.reader-settings-sheet,.echo-ai-panel,#splash) * { color:#f5f2fa!important; }
+.reader-ui[data-reader-accent="purple"] :is(input,select,textarea,.btn:not(.primary),.reader-page-button:not(.is-next)) { color:#f5f2fa!important; background:#1c1a22!important; border-color:#ffffff28!important; }
+.reader-ui[data-reader-accent="purple"] :is(.btn.primary,.reader-page-button.is-next,.mini-player .player-play) { color:#fff!important; background:#7c35bd!important; border-color:#a95de5!important; }
+.reader-ui[data-reader-accent="purple"] .bottom-nav a.active,.reader-ui[data-reader-accent="purple"] .bottom-nav a[aria-current="page"],.reader-ui[data-reader-accent="purple"] .reader-accent-option[aria-checked="true"] { color:#fff!important; background:#30213c!important; border-color:#a95de5!important; }
+.reader-ui[data-reader-accent="purple"] .reader-accent-option[aria-checked="true"] { color:#fff!important; }
+.reader-ui[data-reader-accent="purple"] .app-shell:not(.is-admin) .cover,.reader-ui[data-reader-accent="purple"] .app-shell:not(.is-admin) .cover *,.reader-ui[data-reader-accent="purple"] .reader-dialog .cover,.reader-ui[data-reader-accent="purple"] .reader-dialog .cover * { color:#fff!important; }
+.reader-ui[data-reader-accent="purple"] .progress,.reader-ui[data-reader-accent="purple"] .reading-plans-progress,.reader-ui[data-reader-accent="purple"] .reader-page-progress { background-color:#302d36!important; }
+.reader-ui[data-reader-accent="purple"] :is(.progress i,.reading-plans-progress i) { background:#b65cf1!important; }
+.reader-ui[data-reader-accent="purple"] .reader-page-progress::-webkit-progress-value,.reader-ui[data-reader-accent="purple"] .reader-page-progress::-moz-progress-bar { background:#b65cf1!important; }
 .reader-ui .cover-picker {
   box-sizing:border-box; width:min(94vw,540px); max-height:88dvh; padding:20px;
   color:#faf9ff; background:#17171e; border:1px solid #ffffff1f; border-radius:20px;

@@ -8,8 +8,8 @@ const source = fs.readFileSync(new URL('../web-app/app.js', import.meta.url), 'u
 const parsed = ts.createSourceFile('app.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 const handler = parsed.statements.find(node => node.getText(parsed).startsWith("document.querySelector('#file-picker').addEventListener('change'"));
 assert.ok(handler, 'The application file-picker handler exists');
-const helpers = parsed.statements.filter(node => ts.isFunctionDeclaration(node) && ['bookBase', 'markdownToText'].includes(node.name?.text));
-assert.equal(helpers.length, 2, 'Import helpers come from the application source');
+const helpers = parsed.statements.filter(node => ts.isFunctionDeclaration(node) && ['bookBase', 'markdownToText', 'cover'].includes(node.name?.text));
+assert.equal(helpers.length, 3, 'Import helpers come from the application source');
 
 async function runImport(files, { motion = true, coverChoice = 'cover' } = {}) {
   const calls = [];
@@ -20,6 +20,7 @@ async function runImport(files, { motion = true, coverChoice = 'cover' } = {}) {
   const existing = { id: 'existing', title: 'Already in the library', text: 'Keep this text.' };
   const context = {
     state: { books: [existing] },
+    esc(value) { return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]); },
     location: { hash: 'home' },
     document: { querySelector(selector) { assert.equal(selector, '#file-picker'); return filePicker; } },
     notify(message) { calls.push({ type: 'notice', message }); },
@@ -119,6 +120,12 @@ const noCover = await runImport([textFile('plain.txt', 'A book with no cover art
 assertSuccess(noCover, 1);
 assert.equal(noCover.calls.some(call => call.type === 'cover-choice'), false, 'Books without detected artwork keep the default without an unnecessary prompt');
 assert.equal(noCover.context.state.books[0].cover, undefined);
+
+const cover = noCover.context.cover;
+assert.match(cover({ title: 'Embedded art', cover: 'data:image/jpeg;base64,cover' }), /has-cover-image photo-jacket/);
+assert.match(cover({ title: 'Embedded art', cover: 'data:image/jpeg;base64,cover' }), /<span class="cover-rings"><\/span>/, 'Embedded artwork gets the circular overlay');
+assert.match(cover({ title: 'Selected photo', customPhoto: 'data:image/jpeg;base64,cover' }), /<span class="cover-rings"><\/span>/, 'Selected photos keep the circular overlay');
+assert.match(cover({ title: 'Color cover' }), /<span class="cover-rings"><\/span>/, 'Default color covers keep their existing circular design');
 
 const noMotionModule = await runImport([textFile('fallback.txt', 'Readable without the optional motion module.')], { motion: false });
 assert.equal(noMotionModule.context.state.books.length, 2, 'Import still works when the motion module is unavailable');
