@@ -12,17 +12,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=echo-reader-dashboard-17">
-  <link rel="stylesheet" href="theme.css?v=legal-consent-1">
-  <link rel="stylesheet" href="reader-ui.css?v=reader-auth-motion-1">
-  <link rel="stylesheet" href="player.css?v=reader-phone-8">
+  <link rel="stylesheet" href="theme.css?v=player-wave-3">
+  <link rel="stylesheet" href="reader-ui.css?v=player-wave-3">
+  <link rel="stylesheet" href="player.css?v=player-wave-3">
   <link rel="stylesheet" href="personal-pages.css?v=profile-settings-1">
-  <link rel="stylesheet" href="reader-pages.css?v=reader-phone-8">
+  <link rel="stylesheet" href="reader-pages.css?v=neon-open-13">
   <link rel="stylesheet" href="reader-tour.css?v=reader-phone-8">
   <link rel="stylesheet" href="library-actions.css?v=reader-phone-8">
   <link rel="stylesheet" href="reader-notifications.css?v=reader-phone-8">
-  <link rel="stylesheet" href="reader-motion.css?v=reader-phone-8">
+  <link rel="stylesheet" href="reader-motion.css?v=page-motion-10">
   <link rel="stylesheet" href="reader-settings.css?v=reader-phone-8">
-  <link rel="stylesheet" href="reader-responsive.css?v=reader-phone-8">
+  <link rel="stylesheet" href="reader-responsive.css?v=covers-15">
   <link rel="preload" as="image" href="echo-reader-logo.jpeg?v=echo-reader-dashboard-17">
 </head>
 <body class="reader-ui" data-reader-accent="original">
@@ -61,43 +61,32 @@
     <main id="view" tabindex="-1"></main>
     <aside id="player" class="mini-player" hidden></aside>
     <nav class="bottom-nav" aria-label="Main navigation">
-      <a href="#home" data-nav="home"><span data-ui-icon="home" aria-hidden="true"></span><small>Home</small></a>
-      <a href="#books" data-nav="books"><span data-ui-icon="library" aria-hidden="true"></span><small>Library</small></a>
-      <a href="#plans" data-nav="plans"><span data-ui-icon="calendar" aria-hidden="true"></span><small>Plans</small></a>
-      <a href="#discover" data-nav="discover"><span data-ui-icon="compass" aria-hidden="true"></span><small>Discover</small></a>
-      <a href="#you" data-nav="you"><span data-ui-icon="user" aria-hidden="true"></span><small>You</small></a>
+      <a href="#home" data-nav="home"><span data-ui-icon="navHome" aria-hidden="true"></span><small>Home</small></a>
+      <a href="#books" data-nav="books"><span data-ui-icon="navLibrary" aria-hidden="true"></span><small>Library</small></a>
+      <a href="#plans" data-nav="plans" aria-label="Track reading plans"><span data-ui-icon="calendar" aria-hidden="true"></span><small>Track</small></a>
+      <a href="#you" data-nav="you"><span data-ui-icon="navProfile" aria-hidden="true"></span><small>Profile</small></a>
     </nav>
   </div>
-  <input id="file-picker" type="file" accept=".txt,.md,.markdown,.pdf,image/jpeg,image/png,image/webp" hidden multiple>
+  <input id="file-picker" type="file" accept=".txt,.md,.markdown,.pdf,.epub,application/epub+zip,image/jpeg,image/png,image/webp" hidden multiple>
   <input id="avatar-picker" type="file" accept="image/*" hidden>
   <dialog id="reader-dialog" class="reader-dialog"><div id="reader-content"></div></dialog>
   <dialog id="inbox-dialog" class="reader-dialog"><div id="inbox-content"></div></dialog>
-  <dialog id="legal-dialog" class="legal-dialog" aria-labelledby="legal-title">
-    <div class="legal-dialog__card">
-      <button class="legal-dialog__close" type="button" data-legal-close aria-label="Close legal notice">&times;</button>
-      <div id="legal-eyebrow" class="eyebrow"></div>
-      <h2 id="legal-title"></h2>
-      <div id="legal-content" class="legal-dialog__content"></div>
-      <div class="legal-dialog__actions">
-        <a class="btn primary" href="privacy.html" data-legal-full>Read the full policy</a>
-        <button class="btn ghost" type="button" data-legal-close>Close</button>
-      </div>
-    </div>
-  </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="ui-icons.js?v=reader-phone-8" defer></script>
-  <script src="ui-sounds.js?v=reader-phone-8" defer></script>
-  <script src="app.js?v=legal-consent-1" defer></script>
-  <script src="reader-motion.js?v=reader-phone-8" defer></script>
+  <script src="ui-icons.js?v=spectrum-7" defer></script>
+  <script src="ui-sounds.js?v=mobile-ux-3" defer></script>
+  <script src="reader-epub.js?v=1" defer></script>
+  <script src="reader-covers.js?v=2" defer></script>
+  <script src="app.js?v=covers-16" defer></script>
+  <script src="reader-motion.js?v=shelf-8" defer></script>
   <script src="ai.js?v=reader-phone-8" defer></script>
   <script src="reader-samples.js?v=reader-phone-8" defer></script>
-  <script src="library-actions.js?v=reader-phone-8" defer></script>
+  <script src="library-actions.js?v=covers-14" defer></script>
   <script src="reader-notifications.js?v=reader-phone-8" defer></script>
-  <script src="reader-pages.js?v=reader-phone-8" defer></script>
-  <script src="reader-appearance.js?v=reader-phone-8" defer></script>
+  <script src="reader-pages.js?v=covers-14" defer></script>
+  <script src="reader-appearance.js?v=shelf-8" defer></script>
   <script src="reader-settings.js?v=reader-phone-8" defer></script>
   <script src="reader-reading-time.js?v=reader-phone-8" defer></script>
-  <script src="reader-tour.js?v=reader-phone-8" defer></script>
+  <script src="reader-tour.js?v=bookshelf-2" defer></script>
   <script src="app-start.js?v=reader-phone-8" defer></script>
 </body>
 </html>

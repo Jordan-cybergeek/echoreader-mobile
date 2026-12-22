@@ -34,7 +34,6 @@ if($action==='logout'){
 $body=request_body();$email=strtolower(trim((string)($body['email']??'')));$password=(string)($body['password']??'');
 if($action==='signup'){
     $name=trim((string)($body['name']??''));$nameLength=function_exists('mb_strlen')?mb_strlen($name,'UTF-8'):strlen($name);
-    if(($body['terms_accepted']??false)!==true)reply(['error'=>'Agree to the Terms of Service and acknowledge the Privacy Policy to create an account.'],422);
     if($nameLength<1||$nameLength>80)reply(['error'=>'Enter a display name between 1 and 80 characters.'],422);
     if(!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($email)>254)reply(['error'=>'Enter a valid email address.'],422);
     if(strlen($password)<10||strlen($password)>72)reply(['error'=>'Choose a password between 10 and 72 characters.'],422);
@@ -43,8 +42,8 @@ if($action==='signup'){
         $isAdmin=0;
         $local=substr((string)strstr($email,'@',true),0,24);$stem=strtolower(preg_replace('/[^a-z0-9_]/i','',$local));if(strlen($stem)<3)$stem='reader';
         $username=$stem.'_'.strtolower(bin2hex(random_bytes(3)));
-        $insert=$pdo->prepare("INSERT INTO users (name,username,email,password_hash,is_admin,role,account_status,email_verified_at,login_count,last_active_at,terms_accepted_at,terms_version,privacy_acknowledged_at,privacy_version) VALUES (?,?,?,?,?,?,'active',NULL,0,NULL,UTC_TIMESTAMP(),?,UTC_TIMESTAMP(),?)");
-        $insert->execute([$name,$username,$email,password_hash($password,PASSWORD_DEFAULT),$isAdmin,$isAdmin?'admin':'user','2026-12-13','2026-12-13']);$id=(int)$pdo->lastInsertId();
+        $insert=$pdo->prepare("INSERT INTO users (name,username,email,password_hash,is_admin,role,account_status,email_verified_at,login_count,last_active_at) VALUES (?,?,?,?,?,?,'active',NULL,0,NULL)");
+        $insert->execute([$name,$username,$email,password_hash($password,PASSWORD_DEFAULT),$isAdmin,$isAdmin?'admin':'user']);$id=(int)$pdo->lastInsertId();
         $token=rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');
         $pdo->prepare("INSERT INTO email_verification_tokens (user_id,token_hash,purpose,target_email,expires_at) VALUES (?,?,'verify',?,UTC_TIMESTAMP()+INTERVAL 24 HOUR)")->execute([$id,hash('sha256',$token),$email]);
         auth_send_verification($pdo,$config,$id,$email,$token);

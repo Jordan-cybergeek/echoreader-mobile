@@ -8,26 +8,47 @@ const samples=[
  {id:'echoes',title:'Echoes of Rain',author:'Sofia Laurent',genre:'Literary Fiction',tone:'Paris · Rain · Second chances',color:['#E024E8','#7B2CBF','#050507'],description:'A late-night café, a forgotten notebook, and the lives that almost met.',chapters:14,progress:0,text:'Chapter One\n\nThe rain made a second city in the café window, one that shimmered whenever a bus passed.'}
 ];
 const plansSeed=[];
-let state=loadState();let currentUser=null;let syncTimer=null;let authMode='login';let activeBook=null;let utterance=null;let toastTimer;let activeFilter='All';let playbackInterval=null;let playbackStartedAt=0;let playbackBase=0;let playbackOffset=0;let playbackActive=false;let playbackPaused=false;let lastPlaybackSave=0;let playbackGeneration=0;let adminCurrentPage=1;let activeAdminProfile=null;let adminSearchTimer=null;let activeAdminProfileTab='overview';let voiceList=[];let voiceQueue=[];let voiceStarts=[];let voiceIndex=0;let voiceTotalChars=1;let voiceUtterance=null;let voicePicked=null;let voiceWatchdog=null;let voiceLastEvent=0;let voiceErrors=0;let nativeVoiceToken='';
+let state=loadState();let currentUser=null;let syncTimer=null;let authMode='login';let activeBook=null;let utterance=null;let toastTimer;let activeFilter='All';let activeSort='title';let playbackInterval=null;let playbackStartedAt=0;let playbackBase=0;let playbackOffset=0;let playbackActive=false;let playbackPaused=false;let lastPlaybackSave=0;let playbackGeneration=0;let adminCurrentPage=1;let activeAdminProfile=null;let adminSearchTimer=null;let activeAdminProfileTab='overview';let voiceList=[];let voiceQueue=[];let voiceStarts=[];let voiceIndex=0;let voiceTotalChars=1;let voiceUtterance=null;let voicePicked=null;let voiceWatchdog=null;let voiceLastEvent=0;let voiceErrors=0;let nativeVoiceToken='';
 let googleAuthStatus='checking';let googleAuthStatusPromise=null;
 function readerThemeState(saved){
  const choice=saved&&saved.readerAccent;
  return {readerAccent:saved&&saved.readerThemeVersion===3&&['original','purple','blue'].includes(choice)?choice:'original',readerThemeVersion:3};
 }
 function loadState(){let v={};try{v=JSON.parse(localStorage.getItem(KEY))||{}}catch{}return {books:Array.isArray(v.books)?v.books:[],plans:Array.isArray(v.plans)?v.plans:plansSeed,favorites:Array.isArray(v.favorites)?v.favorites:[],savedBookIds:Array.isArray(v.savedBookIds)?v.savedBookIds:[],player:v.player||null,playerPosition:Number(v.playerPosition)||0,playerDuration:Number(v.playerDuration)||0,playerCharacter:Number.isFinite(v.playerCharacter)?v.playerCharacter:null,followNarration:v.followNarration!==false,...readerThemeState(v),tutorialDismissed:v.tutorialDismissed===true,avatar:v.avatar||null,sessions:Number(v.sessions)||0,name:v.name||'Reader',minutes:Number(v.minutes)||0,nativeReadingClock:v.nativeReadingClock&&typeof v.nativeReadingClock==='object'?v.nativeReadingClock:null,speed:Number(v.speed)||1,theme:v.theme||'dark',voice:v.voice||'',readerPositions:v.readerPositions&&typeof v.readerPositions==='object'?v.readerPositions:{},starterBooksVersion:Number(v.starterBooksVersion)||0,deletedStarterBookIds:Array.isArray(v.deletedStarterBookIds)?v.deletedStarterBookIds:[],readerNotifications:Array.isArray(v.readerNotifications)?v.readerNotifications:[],pageSound:v.pageSound!==false,importSound:v.importSound!==false,notificationSound:v.notificationSound!==false}}
-function save(){try{if(currentUser){if(!userCan('platform.sync')){notify('This account is in read-only mode.');return}localStorage.setItem(`${KEY}:user-${currentUser.id}`,JSON.stringify(state));queueCloudSave()}else localStorage.setItem(KEY,JSON.stringify(state))}catch{notify('Storage is full. Try importing a smaller text file.')}}
+function save(){try{if(currentUser){if(!userCan('platform.sync')){notify('This account is in read-only mode.');return false}localStorage.setItem(`${KEY}:user-${currentUser.id}`,JSON.stringify(state));queueCloudSave()}else localStorage.setItem(KEY,JSON.stringify(state))}catch{notify('Storage is full. Try importing a smaller text file.');return false}}
 function userCan(permission){return Array.isArray(currentUser?.permissions)&&currentUser.permissions.includes(permission)}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function cover(b,extra=''){return `<div class="cover ${extra} ${b.cover?'has-cover-image':''}" style="background:linear-gradient(155deg,${esc(b.color?.[0]||'#E024E8')},${esc(b.color?.[1]||'#352a38')} 48%,${esc(b.color?.[2]||'#111116')})">${b.cover?`<img class="cover-image" src="${esc(b.cover)}" alt="">`:''}<span class="cover-author">${esc(b.author)}</span><span class="cover-title">${esc(b.title)}</span><span class="cover-author">ECHO READER</span></div>`}
-function card(b){return `<article class="book-card" data-open="${esc(b.id)}" tabindex="0" role="button" aria-label="Open ${esc(b.title)}">${cover(b)}<div class="book-title">${esc(b.title)}</div><div class="book-author">${esc(b.author)}</div><div class="progress"><i style="width:${Number(b.progress)||0}%"></i></div></article>`}
+function cover(book, extra = '') {
+ const title = esc(book.title);
+ const photo = book.customPhoto || (/^https:\/\/(?:images|plus)\.unsplash\.com\//.test(book.unsplash?.url) ? book.unsplash.url : '');
+ if (photo) {
+  return `<div class="cover ${extra} cloth-cover photo-jacket" style="--cloth:#253044" aria-hidden="true">
+   <img referrerpolicy="no-referrer" src="${esc(photo)}" alt="">
+   <span class="cover-title">${title}</span><span class="cover-rings"></span>
+  </div>`;
+ }
+ if (book.cover) {
+  return `<div class="cover ${extra} has-cover-image"><img class="cover-image" src="${esc(book.cover)}" alt=""></div>`;
+ }
+ const palette = ['#264e55', '#574576', '#82453d', '#304e72', '#635034', '#375848'];
+ const index = Array.from(String(book.title)).reduce((sum, char) => sum + char.codePointAt(0), 0);
+ return `<div class="cover ${extra} cloth-cover" style="--cloth:${palette[index % palette.length]}" aria-hidden="true">
+  <span class="cover-title">${title}</span>
+  <span class="cover-rings"></span>
+ </div>`;
+}
+function card(b){return `<article class="book-card" data-open="${esc(b.id)}" tabindex="0" role="button" aria-label="Open ${esc(b.title)}">${cover(b)}<div class="book-title">${esc(b.title)}</div><div class="book-author">${esc(b.author)}</div>${photoCredit(b)}<div class="progress"><i style="width:${Number(b.progress)||0}%"></i></div></article>`}
 let readerRouted=false;
 function route(){return location.hash.slice(1).split('/')[0]||'home'}
-function nav(){const selected=route()==='read'?'books':route();document.querySelectorAll('[data-nav]').forEach(a=>{const active=a.dataset.nav===selected;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
-function render(){if(typeof syncEchoAssistantAccess==='function')syncEchoAssistantAccess();if(typeof ensureEchoReaderSamples==='function'){const previousCount=state.books.length;ensureEchoReaderSamples();if(state.books.length>previousCount&&typeof recordReaderNotification==='function')recordReaderNotification('Two short EchoReader sample books are ready in your library.',{title:'Your EchoReader collection',kind:'update'})}const secure=location.hash.match(/^#(verify|reset)\?/);if(secure){document.querySelector('.app-shell').hidden=true;renderTokenPage(secure[1]);return}const openDialog=document.querySelector('#reader-dialog');if(readerRouted&&openDialog&&openDialog.open&&route()!=='read'){readerRouted=false;try{openDialog.close()}catch{}}nav();const page=route();document.querySelector('.app-shell').classList.toggle('is-admin',page==='admin');if(page==='admin')document.querySelector('#global-search').value='';const view=document.querySelector('#view');const q=document.querySelector('#global-search').value.trim().toLowerCase();if(q){view.innerHTML=searchPage(q);renderAvatar();if(typeof mountLibraryActions==='function')mountLibraryActions();if(typeof mountReaderNotifications==='function')mountReaderNotifications();return}const renders={home:homePage,books:booksPage,plans:plansPage,pricing:pricingPage,discover:discoverPage,you:youPage,read:readerRoute,admin:adminPage};view.innerHTML=(renders[page]||homePage)();if(page==='admin')mountAdminFeaturePanels();else if(currentUser&&!userCan('platform.sync'))view.insertAdjacentHTML('afterbegin','<div class="account-restriction-banner" role="status">This account has restricted, read-only access. Contact support if you need more permissions.</div>');renderAvatar();renderPlayer();if(typeof mountLibraryActions==='function')mountLibraryActions();if(typeof mountReaderNotifications==='function')mountReaderNotifications();mountUserNotifications();mountUiSoundSettings();if(typeof mountReaderAppearance==='function')mountReaderAppearance();if(typeof mountReaderTour==='function')mountReaderTour();if(page==='read'){readerRouted=true;openReader(decodeURIComponent(location.hash.split('/')[1]||''))};if(page==='admin')loadAdminDashboard(adminCurrentPage);}
+function nav(){const page=route();const selected=page==='read'?'books':page==='discover'?'books':page==='pricing'?'you':page;document.querySelectorAll('[data-nav]').forEach(a=>{const active=a.dataset.nav===selected;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
+function render(){if(typeof syncEchoAssistantAccess==='function')syncEchoAssistantAccess();if(typeof ensureEchoReaderSamples==='function'){const previousCount=state.books.length;ensureEchoReaderSamples();if(state.books.length>previousCount&&typeof recordReaderNotification==='function')recordReaderNotification('Two short EchoReader sample books are ready in your library.',{title:'Your EchoReader collection',kind:'update'})}const secure=location.hash.match(/^#(verify|reset)\?/);if(secure){document.querySelector('.app-shell').hidden=true;renderTokenPage(secure[1]);return}const openDialog=document.querySelector('#reader-dialog');if(readerRouted&&openDialog&&openDialog.open&&route()!=='read'){readerRouted=false;try{openDialog.close()}catch{}}nav();const page=route();document.querySelector('.app-shell').classList.toggle('is-admin',page==='admin');if(page==='admin')document.querySelector('#global-search').value='';const view=document.querySelector('#view');const q=document.querySelector('#global-search').value.trim().toLowerCase();if(q){view.innerHTML=searchPage(q);renderAvatar();if(typeof mountLibraryActions==='function')mountLibraryActions();if(typeof mountReaderNotifications==='function')mountReaderNotifications();return}const renders={home:homePage,books:booksPage,plans:plansPage,pricing:pricingPage,discover:discoverPage,you:youPage,read:readerRoute,admin:adminPage};const enteringPlans=page==='plans'&&!view.querySelector('.reading-plans');
+view.innerHTML=(renders[page]||homePage)();
+if(enteringPlans)view.firstElementChild.dataset.motion='enter';
+if(page==='admin')mountAdminFeaturePanels();else if(currentUser&&!userCan('platform.sync'))view.insertAdjacentHTML('afterbegin','<div class="account-restriction-banner" role="status">This account has restricted, read-only access. Contact support if you need more permissions.</div>');renderAvatar();renderPlayer();if(typeof mountLibraryActions==='function')mountLibraryActions();if(typeof mountReaderNotifications==='function')mountReaderNotifications();mountUserNotifications();mountUiSoundSettings();if(typeof mountReaderAppearance==='function')mountReaderAppearance();if(typeof mountReaderTour==='function')mountReaderTour();if(page==='read'){readerRouted=true;openReader(decodeURIComponent(location.hash.split('/')[1]||''))};if(page==='admin')loadAdminDashboard(adminCurrentPage);}
 function readerRoute(){return '<div class="page"><div class="empty">Opening your reader…</div></div>'}
 function heading(kicker,title,sub=''){return `<div class="eyebrow">${kicker}</div><h1>${title}</h1>${sub?`<p class="subtle">${sub}</p>`:''}`}
 function greeting(date=new Date()){const h=date.getHours();return h<12?'Good morning':h<18?'Good afternoon':'Good evening'}
-function updateLocalClock(){const now=new Date();const el=document.querySelector('[data-local-clock]');if(el){el.dateTime=now.toISOString();el.textContent=new Intl.DateTimeFormat(undefined,{weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(now)}const g=document.querySelector('[data-greeting]');if(g)g.textContent=`${greeting(now)},`}
+function updateLocalClock(){const now=new Date();const el=document.querySelector('[data-local-clock]');if(el){el.dateTime=now.toISOString();el.textContent=homeClock(now)}const g=document.querySelector('[data-greeting]');if(g)g.textContent=`${greeting(now)},`}
 function renderAvatar(){const el=document.querySelector('.avatar');if(!el)return;const initial=esc(state.name.trim()[0]?.toUpperCase()||'E');el.innerHTML=state.avatar?`<img src="${esc(state.avatar)}" alt="">`:initial;el.setAttribute('aria-label','Your profile');el.title='Your profile'}
 function avatarFromFile(file){return new Promise((resolve,reject)=>{const img=new Image();const url=URL.createObjectURL(file);img.onload=()=>{try{const size=512;const side=Math.min(img.naturalWidth,img.naturalHeight);const sx=(img.naturalWidth-side)/2;const sy=(img.naturalHeight-side)/2;const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;canvas.getContext('2d').drawImage(img,sx,sy,side,side,0,0,size,size);resolve(canvas.toDataURL('image/jpeg',0.84))}catch(error){reject(error)}finally{URL.revokeObjectURL(url)}};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Could not read image'))};img.src=url})}
 let nativeBookToken='';
@@ -136,7 +157,25 @@ function playbackText(b){return String(b.text||`${b.title} by ${b.author}. ${b.d
 function estimateDuration(text){return Math.max(1,text.trim().split(/\s+/).filter(Boolean).length/(2.5*state.speed))}
 function formatTime(seconds){const n=Math.max(0,Math.floor(Number(seconds)||0));return `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`}
 function currentPlayerPosition(){if(playbackActive&&playbackStartedAt){const estimate=state.playerDuration||0;return Math.min(estimate,playbackBase+(Date.now()-playbackStartedAt)/1000)}return Math.max(0,Math.min(state.playerDuration||0,state.playerPosition||0))}
-function updatePlayerTimeline(preview){const range=document.querySelector('[data-player-progress]');if(!range)return;const duration=state.playerDuration||estimateDuration(playbackText(state.books.find(x=>x.id===state.player)||{}));const position=preview===undefined?currentPlayerPosition():preview;range.max=Math.max(1,Math.ceil(duration));range.value=Math.min(Number(range.max),Math.floor(position));range.style.setProperty('--played',`${Math.min(100,position/duration*100)}%`);const elapsed=document.querySelector('[data-elapsed]');const total=document.querySelector('[data-duration]');if(elapsed)elapsed.textContent=formatTime(position);if(total)total.textContent=formatTime(duration)}
+function updatePlayerTimeline(preview){
+ const waveform=document.querySelector('[data-player-waveform]');
+ if(!waveform)return;
+ const duration=state.playerDuration||estimateDuration(playbackText(state.books.find(x=>x.id===state.player)||{}));
+ const slider=document.querySelector('.player-seek');
+ if(slider?.dataset.scrubbing && preview===undefined)return;
+ const position=preview===undefined?currentPlayerPosition():preview;
+ const value=Math.max(0,Math.min(duration,position));
+ if(slider){
+  slider.max=String(Math.max(1,Math.ceil(duration)));
+  slider.value=String(Math.floor(value));
+  slider.style.setProperty('--played', (100*value/Math.max(1,duration))+'%');
+  slider.setAttribute('aria-valuetext',formatTime(value)+' of '+formatTime(duration));
+ }
+ const elapsed=document.querySelector('[data-elapsed]');
+ const total=document.querySelector('[data-duration]');
+ if(elapsed)elapsed.textContent=formatTime(value);
+ if(total)total.textContent=formatTime(duration);
+}
 function stopPlaybackTimer(){if(playbackInterval){clearInterval(playbackInterval);playbackInterval=null}}
 function runPlaybackTimer(){
  stopPlaybackTimer();playbackStartedAt=Date.now();playbackBase=state.playerPosition||0;playbackActive=true;playbackPaused=false;lastPlaybackSave=Date.now();
@@ -193,27 +232,74 @@ function playFromPosition(id,position,exactOffset,quiet=false){
 function finishPlayback(){const book=state.books.find(x=>x.id===state.player);if(book)publishNarrationPosition(playbackText(book).length,'end');narrationTiming=null;playbackGeneration++;stopPlaybackTimer();stopVoiceWatchdog();voiceQueue=[];voiceIndex=0;playbackActive=false;playbackPaused=false;state.playerPosition=state.playerDuration;save();renderPlayer()}
 function pausePlayback(){state.playerPosition=currentPlayerPosition();try{window.echoCloudPlayback?.pause()}catch{}try{if(window.speechSynthesis)window.speechSynthesis.pause()}catch{}if(nativeBookCurrent()){try{window.EchoApp.ttsPauseBook()}catch{nativeVoiceStop()}}else nativeVoiceStop();playbackActive=false;playbackPaused=true;stopPlaybackTimer();save();renderPlayer()}
 function toggleSpeech(id){const b=state.books.find(x=>x.id===id);if(!b)return;if(!("speechSynthesis"in window)&&!nativeVoice()){notify("Read aloud is unavailable in this browser.");return}if(state.player===id&&playbackActive){pausePlayback();return}if(state.player===id&&playbackPaused){if(nativeBookCurrent()){try{window.EchoApp.ttsResumeBook();return}catch{}}if(window.echoCloudPlayback&&window.echoCloudPlayback.resume()){runPlaybackTimer();renderPlayer();return}const synth=deviceSpeechSynthesis();if(synth&&synth.paused){try{synth.resume()}catch{}runPlaybackTimer();renderPlayer();return}if(Number.isFinite(state.playerCharacter))playFromCharacter(id,state.playerCharacter);else playFromPosition(id,state.playerPosition);return}if(state.player!==id||(!playbackActive&&!playbackPaused))state.sessions++;const position=state.player===id&&state.playerPosition<state.playerDuration?state.playerPosition:0;trackActivity('listen_started',b.title);playFromPosition(id,position)}
-function seekPlayback(position){const id=state.player;const b=state.books.find(x=>x.id===id);if(!b)return;const wasPlaying=playbackActive;const target=Math.max(0,Math.min(state.playerDuration,Number(position)||0));if(typeof stopUiSound==='function')stopUiSound('page');if(nativeBookCurrent()){publishNarrationPosition(Math.floor(target/Math.max(1,state.playerDuration)*playbackText(b).length),'seek');try{window.EchoApp.ttsSeekBook(target);save();renderPlayer();return}catch{}}if(wasPlaying){playFromPosition(id,target,undefined,true);return}++playbackGeneration;narrationTiming=null;try{window.echoCloudPlayback?.stop()}catch{}try{if(window.speechSynthesis)window.speechSynthesis.cancel()}catch{}nativeVoiceStop();stopPlaybackTimer();playbackActive=false;playbackPaused=false;state.playerPosition=target;publishNarrationPosition(Math.floor(target/Math.max(1,state.playerDuration)*playbackText(b).length),'seek');save();renderPlayer()}
-function shiftPlayback(seconds){seekPlayback(currentPlayerPosition()+Number(seconds))}
-function dateClockTimer(){updateLocalClock();setInterval(updateLocalClock,30000)}
-function stopPlayback(){playbackGeneration++;narrationTiming=null;try{window.echoCloudPlayback?.stop()}catch{}try{if(window.speechSynthesis)window.speechSynthesis.cancel()}catch{}nativeVoiceStop();stopPlaybackTimer();stopVoiceWatchdog();voiceQueue=[];voiceIndex=0;playbackActive=false;playbackPaused=false;state.player=null;state.playerPosition=0;state.playerDuration=0;state.playerCharacter=null;save();renderPlayer()}
-function homePage(){
- const books=state.books;
- const featured=books.find(b=>b.id===state.player)||books[0];
- const recent=books.filter(b=>b.progress>0&&b.progress<100).slice(0,2);
- const picks=books.filter(b=>!featured||b.id!==featured.id).slice(0,5);
- const activePlans=state.plans.filter(p=>Number(p.done)<Number(p.days));
- return `<div class="page reader-home"><div class="eyebrow local-clock" data-local-clock></div><h1><span data-greeting>${greeting()},</span> ${esc(state.name)}</h1><p class="subtle">Your stories, waiting right where you left them.</p>
- <div class="reading-overview"><div>${uiIcon('library')}<div><strong>${books.length}</strong><span>Books in your library</span></div></div><div>${uiIcon('bookmark')}<div><strong>${books.filter(b=>state.favorites.includes(b.id)).length}</strong><span>Saved favourites</span></div></div><div>${uiIcon('calendar')}<div><strong>${activePlans.length}</strong><span>Active reading plans</span></div></div></div>
- ${featured?`<section class="hero"><div>${cover(featured)}</div><div class="hero-copy"><span class="eyebrow">${featured.isEchoSample?'ECHO READER SAMPLE':'FROM YOUR LIBRARY'}</span><h2>${esc(featured.title)}</h2><div class="subtle">${esc(featured.author)}</div><p class="quote">${esc(featured.description||'A little time, a good book, and a chapter to call your own.')}</p><div class="button-row"><button class="btn primary" data-read="${esc(featured.id)}">${uiIcon('library',17)} Read book</button><button class="btn" data-play="${esc(featured.id)}">${uiIcon('headphones',17)} Listen</button><button class="btn ghost" data-save-later="${esc(featured.id)}" aria-pressed="${(state.savedBookIds||[]).includes(featured.id)}">${uiIcon('bookmark',17)} ${(state.savedBookIds||[]).includes(featured.id)?'Saved':'Save'}</button></div></div></section>`:`<section class="reading-welcome">${uiIcon('library',40)}<span class="eyebrow">A LIBRARY THAT IS YOURS</span><h2>Your next chapter starts here.</h2><p>Bring a book from your device. Read a little, listen a little, and make this space your own.</p><button class="btn primary" data-import>${uiIcon('plus',18)} Import your first book</button></section>`}
- ${recent.length?`<section class="section"><div class="section-head"><div><span class="eyebrow">MAKE A LITTLE TIME</span><h2>Continue your story</h2></div><a class="muted-link" href="#books">Your library ${uiIcon('arrowRight',15)}</a></div><div class="grid cards">${recent.map(b=>`<article class="shelf-card"><div class="shelf-cover">${cover(b)}</div><div class="shelf-copy"><h3>${esc(b.title)}</h3><p>${esc(b.author)}</p><div class="progress" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(Number(b.progress)||0)}"><i style="width:${Math.max(0,Math.min(100,Number(b.progress)||0))}%"></i></div><button class="btn small primary" style="margin-top:12px" data-read="${esc(b.id)}">Continue reading ${uiIcon('arrowRight',14)}</button></div></article>`).join('')}</div></section>`:''}
- ${picks.length?`<section class="section"><div class="section-head"><div><span class="eyebrow">ALREADY YOURS</span><h2>On your shelf</h2></div><a class="muted-link" href="#discover">Rediscover a book ${uiIcon('arrowRight',15)}</a></div><div class="grid books">${picks.map(card).join('')}</div></section>`:''}
- <section class="section panel split"><div><span class="eyebrow">ONE CHAPTER AT A TIME</span><h3 style="margin:8px 0">A rhythm that fits your life.</h3><div class="subtle">${activePlans.length?`${activePlans.length} ${activePlans.length===1?'reading plan':'reading plans'} ready for your next quiet moment.`:'Set a small reading goal. You choose the pace.'}</div></div><a href="#plans" class="btn">${activePlans.length?'Your plans':'Make a reading plan'} ${uiIcon('arrowRight',16)}</a></section><div class="page-foot">Your books. Your pace. Your reading room.</div></div>`;
+function seekPlayback(position){const id=state.player;const b=state.books.find(x=>x.id===id);if(!b)return;const wasPlaying=playbackActive;const target=Math.max(0,Math.min(state.playerDuration,Number(position)||0));if(typeof stopUiSound==='function')stopUiSound('page');if(nativeBookCurrent()){publishNarrationPosition(Math.floor(target/Math.max(1,state.playerDuration)*playbackText(b).length),'seek');try{window.EchoApp.ttsSeekBook(target);save();renderPlayer();return}catch{}}if(wasPlaying){playFromPosition(id,target,undefined,true);return}++playbackGeneration;narrationTiming=null;try{window.echoCloudPlayback?.stop()}catch{}try{if(window.speechSynthesis)window.speechSynthesis.cancel()}catch{}nativeVoiceStop();stopPlaybackTimer();playbackActive=false;playbackPaused=false;
+ publishNarrationPosition(Math.floor(target/Math.max(1,state.playerDuration)*playbackText(b).length),'seek');
+ // Keep the exact scrub time alongside the nearest character for resuming.
+ state.playerPosition=target;
+ save();
+ renderPlayer();
 }
-function booksPage(){const books=state.books.filter(b=>activeFilter==='All'||(activeFilter==='In progress'?b.progress>0:activeFilter==='Saved'?(state.savedBookIds||[]).includes(b.id):state.favorites.includes(b.id)));const yours=books.filter(b=>b.isUserBook||b.genre==='Imported book');const curated=books.filter(b=>!yours.includes(b));return `<div class="page">${heading('YOUR READING ROOM','Books','Every story you have saved, ready when you are.')}
-<section class="dropzone"><h3>Bring a book with you</h3><p class="subtle">Import a text, Markdown or PDF book to read and listen in Echo Reader. Add its cover image too by selecting both files together with the same filename.</p><button class="btn primary" data-import>＋ Add a book</button><div class="subtle" style="font-size:11px;margin-top:9px">Supported: .txt, .md and .pdf. Optional matching cover: .jpg, .png or .webp. Saved privately in this browser.</div></section>
-<section class="section"><div class="section-head"><h2>Your Books <span class="subtle" style="font:12px var(--sans)">${yours.length} titles</span></h2><button class="btn small" data-sort>Sort: title</button></div><div class="filters">${['All','In progress','Favorites','Saved'].map(f=>`<button class="chip ${activeFilter===f?'active':''}" data-filter="${f}">${f}</button>`).join('')}</div>${yours.length?`<div class="grid books">${yours.map(card).join('')}</div>`:`<div class="empty"><h3>No uploaded books yet</h3><p>Your books will appear here when you add them. You can open them to read or listen with your device voice.</p></div>`}</section>
-<section class="section"><div class="section-head"><h2>Echo Reader collection</h2></div><p class="subtle">Short samples included with EchoReader. Try reading and narration before importing your own books.</p>${curated.length?`<div class="grid books">${curated.map(card).join('')}</div>`:`<div class="empty"><p>No titles in this view.</p></div>`}</section></div>`}
+function shiftPlayback(seconds){seekPlayback(currentPlayerPosition()+Number(seconds))}
+function dateClockTimer(){updateLocalClock();clearInterval(dateClockTimer.timer);dateClockTimer.timer=setInterval(updateLocalClock,10000)}
+function stopPlayback(){playbackGeneration++;narrationTiming=null;try{window.echoCloudPlayback?.stop()}catch{}try{if(window.speechSynthesis)window.speechSynthesis.cancel()}catch{}nativeVoiceStop();stopPlaybackTimer();stopVoiceWatchdog();voiceQueue=[];voiceIndex=0;playbackActive=false;playbackPaused=false;state.player=null;state.playerPosition=0;state.playerDuration=0;state.playerCharacter=null;save();renderPlayer()}
+function homeListenLabel(id) {
+ if (state.player === id && playbackActive) return uiIcon('pause',17) + ' Pause';
+ return uiIcon('headphones',17) + (state.player === id && playbackPaused ? ' Resume' : ' Listen');
+}
+function homeClock(now){
+ return now.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})+' · '+now.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+}
+function homePage(){
+ const now=new Date();
+ const name=String(state.name||'').trim();
+ const display=name && name!=='Reader' ? name : (currentUser?.name||name||'Reader');
+ const books=state.books;
+ const featured=books.find(b=>b.id===state.player)||books.find(b=>Number(b.progress)>0&&Number(b.progress)<100)||books[0];
+ const progress=featured?Math.max(0,Math.min(100,Math.round(Number(featured.progress)||0))):0;
+ return `<div class="page reader-home">
+  <header class="home-heading"><div><time data-local-clock datetime="${now.toISOString()}">${esc(homeClock(now))}</time><h1><span data-greeting>${esc(greeting(now))},</span> <span>${esc(display)}</span></h1></div>${featured?`<button class="btn home-import" type="button" data-import>${uiIcon('plus',18)}<span>Add book</span></button>` : ''}</header>
+  ${featured?`<section class="home-current-book" aria-labelledby="home-book-title">
+   <div class="home-book-cover">${cover(featured)}</div>
+   <div class="home-book-details"><span class="eyebrow">${progress===100?'Finished':progress?'Currently reading':featured.isEchoSample?'Sample book':'From your library'}</span><h2 id="home-book-title">${esc(featured.title)}</h2><p class="home-book-author">${esc(featured.author)}</p>
+    <div class="home-progress-row"><span>Reading progress</span><strong>${progress}%</strong></div><div class="progress home-progress" role="progressbar" aria-label="${esc(featured.title)} reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><i style="width:${progress}%"></i></div>
+   </div>
+   ${photoCredit(featured)}<div class="home-book-actions">
+    <button class="btn primary" type="button" data-read="${esc(featured.id)}">${uiIcon('library',17)} ${progress && progress<100 ? 'Continue reading' : 'Read'}</button>
+    <button class="btn" type="button" data-play="${esc(featured.id)}">${homeListenLabel(featured.id)}</button>
+   </div>
+  </section>`:`<section class="home-empty"><div><h2>Your library is ready for a story.</h2><p>Import a book to start reading or listening.</p></div><button class="btn primary" type="button" data-import>${uiIcon('plus',18)} Import a book</button></section>`}
+  ${featured && books.length>1 ? `<section class="next-reads" aria-label="More books">
+    <header><h2>On your shelf</h2><a href="#books">View library &rsaquo;</a></header>
+    ${books.filter(book=>book.id!==featured.id).slice(0,3).map(book=>`
+      <button type="button" data-read="${esc(book.id)}">
+        <span class="next-cover">${cover(book)}</span>
+        <span class="next-meta"><strong>${esc(book.title)}</strong><span>${esc(book.author || 'Your collection')}</span></span>
+        <small>${Number(book.progress)>=100?'Finished':Number(book.progress)>0?Math.round(book.progress)+'%':'Read'}</small>
+      </button>${photoCredit(book)}`).join('')}
+  </section>` : ''}
+ </div>`;
+}
+function booksPage(){
+ const allBooks=Array.isArray(state.books)?state.books:[];
+ const filtered=allBooks.filter(book=>activeFilter==='All'||(activeFilter==='In progress'?Number(book.progress)>0&&Number(book.progress)<100:activeFilter==='Saved'?(state.savedBookIds||[]).includes(book.id):state.favorites.includes(book.id)));
+ const books=filtered.slice().sort((a,b)=>{
+  if(activeSort==='progress')return (Number(b.progress)||0)-(Number(a.progress)||0)||String(a.title||'').localeCompare(String(b.title||''));
+  if(activeSort==='recent')return allBooks.indexOf(a)-allBooks.indexOf(b);
+  return String(a.title||'').localeCompare(String(b.title||''));
+ });
+ const nextSort={title:'progress',progress:'recent',recent:'title'}[activeSort]||'title';
+ const sortLabel={title:'Title',progress:'Progress',recent:'Recently added'}[activeSort]||'Title';
+ return `<div class="page library-page">
+  <h1>Library</h1>
+  <nav class="library-view-tabs" aria-label="Library views"><a href="#books" aria-current="page">${uiIcon('library',17)} My books</a><a href="#discover">${uiIcon('compass',17)} Discover</a></nav>
+  <div class="library-toolbar"><button class="btn primary" type="button" data-import>${uiIcon('plus',17)} Add a book</button><span>EPUB, TXT, Markdown and text-based PDF</span></div>
+  <section class="library-collection" aria-labelledby="library-title">
+   <div class="library-section-heading"><div><h2 id="library-title">Your collection</h2><span>${books.length} ${books.length===1?'title':'titles'}</span></div><button class="btn library-sort" type="button" data-sort data-next-sort="${nextSort}">${uiIcon('sliders',16)} Sort: ${sortLabel}</button></div>
+   <div class="filters" role="group" aria-label="Filter library">${['All','In progress','Favorites','Saved'].map(filter=>`<button type="button" class="chip ${activeFilter===filter?'active':''}" data-filter="${filter}" aria-pressed="${activeFilter===filter}">${filter}</button>`).join('')}</div>
+   ${books.length?`<div class="grid books">${books.map(card).join('')}</div>`:`<div class="library-empty"><span>${uiIcon(activeFilter==='All'?'library':'search',26)}</span><strong>${activeFilter==='All'?'Your library is empty':'No books in this view'}</strong><p>${activeFilter==='All'?'Add a book to begin reading and listening.':'Try another filter or add a book to your collection.'}</p>${activeFilter==='All'?`<button class="btn primary" type="button" data-import>${uiIcon('plus',17)} Add a book</button>`:''}</div>`}
+  </section>
+ </div>`;
+}
 function personalLibraryBooks(){return (Array.isArray(state.books)?state.books:[]).filter(book=>book&&(book.isUserBook||book.genre==='Imported book'||String(book.id||'').startsWith('import-')))}
 function readingLocalDate(){const now=new Date();return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`}
 function readingPlanProgress(plan){const days=Math.max(1,Math.min(365,Math.floor(Number(plan.days)||7)));const done=Math.max(0,Math.min(days,Math.floor(Number(plan.done)||0)));return {days,done,percent:Math.round(done/days*100),complete:done===days}}
@@ -242,15 +328,14 @@ function planRequest(key){const tier=PLAN_TIERS.find(p=>p.key===key);if(!tier)re
 function pricingPage(){const current=currentUser?.echo_pro_plus?'pro_plus':currentUser?.echo_plus?'plus':'free';return `<div class="page">${heading('MEMBERSHIP','Plans','Choose the reading room that fits you. Your books, bookmarks and progress stay with you on every plan.')}<div class="pricing-grid">${PLAN_TIERS.map(tier=>{const isCurrent=tier.key===current;return `<article class="pricing-card ${tier.featured?'featured':''}"><div class="pricing-top"><span class="tag">${esc(tier.tag)}</span></div><h2>${esc(tier.name)}</h2><div class="pricing-price"><strong>${esc(tier.price)}</strong><span>${esc(tier.period)}</span></div><p class="subtle pricing-note">${esc(tier.note)}</p><ul class="pricing-list">${tier.features.map(feature=>`<li>${esc(feature)}</li>`).join('')}</ul>${isCurrent?`<button class="btn pricing-cta" disabled>Your current plan</button>`:`<button class="btn ${tier.featured?'primary':''} pricing-cta" data-plan-request="${tier.key}">${tier.key==='free'?'Switch to Free':`Request ${esc(tier.name.replace('EchoReader ',''))}`}</button>`}</article>`}).join('')}</div><section class="section panel"><div class="section-head"><div><span class="eyebrow">GOOD TO KNOW</span><h3>Changing your plan</h3><div class="subtle">Plans are activated by the Echo Reader team, so nothing is charged automatically from the app. Request a plan and we will confirm the details with you first. You can move down to a smaller plan at any time and keep your library.</div></div></div></section><div class="page-foot">Questions about a plan? Message us from your inbox.</div></div>`}
 const PERSONAL_LIBRARY_MOODS=['Atmospheric','Thoughtful','Restful','Mysterious','Hopeful'];
 let personalDiscover={query:'',mood:'All',status:'all'};
-function personalDiscoverResults(){const all=personalLibraryBooks(),query=personalDiscover.query.trim().toLocaleLowerCase();return all.filter(book=>{const progress=Math.max(0,Math.min(100,Number(book.progress)||0));return (personalDiscover.mood==='All'||book.mood===personalDiscover.mood)&&(personalDiscover.status==='all'||personalDiscover.status==='unread'&&progress===0||personalDiscover.status==='reading'&&progress>0&&progress<100||personalDiscover.status==='finished'&&progress===100||personalDiscover.status==='saved'&&state.favorites.includes(book.id))&&(!query||[book.title,book.author,book.genre,book.mood].filter(Boolean).join(' ').toLocaleLowerCase().includes(query))})}
-function discoverPage(){const all=personalLibraryBooks(),found=personalDiscoverResults(),unassigned=all.filter(book=>!PERSONAL_LIBRARY_MOODS.includes(book.mood)).length;return `<div class="page library-discover">
-  <header class="library-discover-heading"><div>${heading('A NEW WAY INTO YOUR SHELF','Discover your library','The right story might already be yours. Explore the books you have imported.')}</div><button class="btn primary" data-import aria-label="Import a book">${uiIcon('plus',18)}<span>Add a book</span></button></header>
-  <section class="library-discover-hero"><div><span class="library-discover-kicker">YOUR COLLECTION, REDISCOVERED</span><h2>What are you<br><span>in the mood for?</span></h2><p>Give your books a mood, then find a story to match the moment. You choose the labels; your library stays personal.</p><div class="library-discover-hero-meta"><span>${uiIcon('library',16)} ${all.length} imported ${all.length===1?'book':'books'}</span><span>${uiIcon('bookmark',16)} ${all.filter(book=>state.favorites.includes(book.id)).length} saved</span></div></div><div class="library-discover-hero-shelf" aria-hidden="true">${all.slice(0,3).map(book=>`<div>${cover(book)}</div>`).join('')||`<div class="library-discover-shelf-empty">${uiIcon('library',58)}</div>`}</div></section>
+function personalDiscoverResults(){const all=personalLibraryBooks(),query=personalDiscover.query.trim().toLocaleLowerCase();return all.filter(book=>{const progress=Math.max(0,Math.min(100,Number(book.progress)||0));return (personalDiscover.mood==='All'||book.mood===personalDiscover.mood)&&(personalDiscover.status==='all'||personalDiscover.status==='unread'&&progress===0||personalDiscover.status==='reading'&&progress>0&&progress<100||personalDiscover.status==='finished'&&progress===100||personalDiscover.status==='saved'&&(state.savedBookIds||[]).includes(book.id))&&(!query||[book.title,book.author,book.genre,book.mood].filter(Boolean).join(' ').toLocaleLowerCase().includes(query))})}
+function discoverPage(motion='enter'){const all=personalLibraryBooks(),found=personalDiscoverResults(),unassigned=all.filter(book=>!PERSONAL_LIBRARY_MOODS.includes(book.mood)).length;return `<div class="page library-discover" data-motion="${motion}">
+  <header class="library-discover-heading"><div><h1>Discover</h1></div><button class="btn primary" data-import aria-label="Import a book">${uiIcon('plus',18)}<span>Add a book</span></button></header>
+  <nav class="library-view-tabs" aria-label="Library views"><a href="#books">${uiIcon('library',17)} My books</a><a href="#discover" aria-current="page">${uiIcon('compass',17)} Discover</a></nav>
   <section class="library-discover-controls" aria-label="Filter your personal library"><div class="library-discover-search-row"><label class="library-discover-search">${uiIcon('search',19)}<input data-personal-library-search type="search" placeholder="Find a title, author or mood" value="${esc(personalDiscover.query)}" aria-label="Search your imported books" autocomplete="off"></label><label class="library-discover-status"><span class="sr-only">Reading status</span><select data-personal-library-status aria-label="Reading status">${[['all','All reading statuses'],['unread','Not started'],['reading','In progress'],['finished','Finished'],['saved','Saved books']].map(([value,label])=>`<option value="${value}" ${personalDiscover.status===value?'selected':''}>${label}</option>`).join('')}</select></label></div><div class="library-discover-mood-heading"><span>Browse by mood</span><span>You set each book’s mood</span></div><div class="library-discover-moods" role="group" aria-label="Book mood">${['All',...PERSONAL_LIBRARY_MOODS].map(mood=>{const count=mood==='All'?all.length:all.filter(book=>book.mood===mood).length;return `<button class="library-discover-mood ${personalDiscover.mood===mood?'is-active':''}" data-personal-library-mood="${mood}" aria-pressed="${personalDiscover.mood===mood}"><span>${mood==='All'?'All books':mood}</span><span class="library-discover-mood-count">${count}</span></button>`}).join('')}</div>${unassigned?`<p class="library-discover-mood-help">${uiIcon('sliders',14)} ${unassigned} ${unassigned===1?'book has':'books have'} no mood yet. Choose one below each cover, or keep browsing All books.</p>`:''}</section>
-  <section class="library-discover-results" aria-labelledby="personal-library-results-title"><div class="section-head"><div><span class="library-discover-kicker">BOOKS YOU BROUGHT WITH YOU</span><h2 id="personal-library-results-title">${personalDiscover.mood==='All'?'From your shelf':esc(personalDiscover.mood)+' reads'}</h2></div><span class="library-discover-count" role="status" aria-live="polite">${found.length} ${found.length===1?'book':'books'}</span></div>${found.length?`<div class="library-discover-grid">${found.map(book=>{const progress=Math.max(0,Math.min(100,Number(book.progress)||0));return `<article class="library-discover-book"><button class="library-discover-book-open" data-open="${esc(book.id)}" aria-label="Open ${esc(book.title)}">${cover(book)}<span class="library-discover-book-overlay">${uiIcon('arrowRight',19)}</span></button><div class="library-discover-book-details"><h3>${esc(book.title)}</h3><span>${esc(book.author||'Your collection')}</span><div class="library-discover-book-progress"><span>${progress===0?'Ready to begin':progress===100?'Finished':Math.round(progress)+'% read'}</span>${state.favorites.includes(book.id)?uiIcon('bookmark',13):''}</div><label class="library-discover-book-mood"><span class="sr-only">Mood for ${esc(book.title)}</span><select data-personal-book-mood="${esc(book.id)}" aria-label="Mood for ${esc(book.title)}"><option value="">Set a mood</option>${PERSONAL_LIBRARY_MOODS.map(mood=>`<option value="${mood}" ${book.mood===mood?'selected':''}>${mood}</option>`).join('')}</select></label></div></article>`}).join('')}</div>`:`<div class="library-discover-empty"><span>${uiIcon(all.length?'search':'library',32)}</span><h3>${all.length?'No books in this view yet.':'Make this shelf your own.'}</h3><p>${all.length?'Try a different mood, reading status, or search. Books without a mood are always available under All books.':'Import your first TXT, Markdown or text-based PDF book. Discover will help you explore your own collection.'}</p>${all.length?`<button class="btn" data-personal-library-reset>${uiIcon('sliders',17)} Clear filters</button>`:`<button class="btn primary" data-import>${uiIcon('plus',17)} Import your first book</button>`}</div>`}</section>
-  <aside class="library-discover-note">${uiIcon('headphones',21)}<div><strong>Discovery starts with your own books.</strong><p>This page searches your imported collection. Mood labels are chosen by you; no public catalogue or AI analysis is needed.</p></div></aside>
+  <section class="library-discover-results" aria-labelledby="personal-library-results-title"><div class="section-head"><div><h2 id="personal-library-results-title">${personalDiscover.mood==='All'?'From your shelf':esc(personalDiscover.mood)+' reads'}</h2></div><span class="library-discover-count" role="status" aria-live="polite">${found.length} ${found.length===1?'book':'books'}</span></div>${found.length?`<div class="library-discover-grid">${found.map(book=>{const progress=Math.max(0,Math.min(100,Number(book.progress)||0));return `<article class="library-discover-book"><button class="library-discover-book-open" data-open="${esc(book.id)}" aria-label="Open ${esc(book.title)}">${cover(book)}<span class="library-discover-book-overlay">${uiIcon('arrowRight',19)}</span></button><div class="library-discover-book-details">${photoCredit(book)}<h3>${esc(book.title)}</h3><span>${esc(book.author||'Your collection')}</span><div class="library-discover-book-progress"><span>${progress===0?'Ready to begin':progress===100?'Finished':Math.round(progress)+'% read'}</span>${(state.savedBookIds||[]).includes(book.id)?uiIcon('bookmark',13):''}</div><label class="library-discover-book-mood"><span class="sr-only">Mood for ${esc(book.title)}</span><select data-personal-book-mood="${esc(book.id)}" aria-label="Mood for ${esc(book.title)}"><option value="">Set a mood</option>${PERSONAL_LIBRARY_MOODS.map(mood=>`<option value="${mood}" ${book.mood===mood?'selected':''}>${mood}</option>`).join('')}</select></label></div></article>`}).join('')}</div>`:`<div class="library-discover-empty"><span>${uiIcon(all.length?'search':'library',32)}</span><h3>${all.length?'No books in this view yet.':'Make this shelf your own.'}</h3><p>${all.length?'Try a different mood, reading status, or search. Books without a mood are always available under All books.':'Import your first EPUB, TXT, Markdown or text-based PDF book. Discover will help you explore your own collection.'}</p>${all.length?`<button class="btn" data-personal-library-reset>${uiIcon('sliders',17)} Clear filters</button>`:`<button class="btn primary" data-import>${uiIcon('plus',17)} Import your first book</button>`}</div>`}</section>
  </div>`}
-function renderPersonalDiscover(preserveSearch=false){const input=document.querySelector('[data-personal-library-search]'),focused=preserveSearch&&document.activeElement===input,position=focused?input.selectionStart:null;document.querySelector('#view').innerHTML=discoverPage();if(focused){const next=document.querySelector('[data-personal-library-search]');next?.focus();if(position!==null)try{next.setSelectionRange(position,position)}catch{}}}
+function renderPersonalDiscover(preserveSearch=false){const input=document.querySelector('[data-personal-library-search]'),focused=preserveSearch&&document.activeElement===input,position=focused?input.selectionStart:null;document.querySelector('#view').innerHTML=discoverPage(preserveSearch?'search':'filter');if(focused){const next=document.querySelector('[data-personal-library-search]');next?.focus();if(position!==null)try{next.setSelectionRange(position,position)}catch{}}}
 document.addEventListener('click',event=>{const trigger=event.target.closest('[data-personal-library-mood],[data-personal-library-reset]');if(!trigger)return;if(trigger.hasAttribute('data-personal-library-reset'))personalDiscover={query:'',mood:'All',status:'all'};else personalDiscover.mood=trigger.dataset.personalLibraryMood;renderPersonalDiscover();});
 document.addEventListener('input',event=>{if(!event.target.matches('[data-personal-library-search]'))return;personalDiscover.query=event.target.value;renderPersonalDiscover(true)});
 document.addEventListener('change',event=>{if(event.target.matches('[data-personal-library-status]')){personalDiscover.status=event.target.value;renderPersonalDiscover();return}if(!event.target.matches('[data-personal-book-mood]'))return;if(!canEditPersonalLibrary()){renderPersonalDiscover();return}const book=personalLibraryBooks().find(item=>item.id===event.target.dataset.personalBookMood);if(!book)return;const mood=event.target.value;if(mood&&!PERSONAL_LIBRARY_MOODS.includes(mood))return;book.mood=mood;save();renderPersonalDiscover();notify(mood?`Mood set to ${mood}.`:'Mood label removed.');});
@@ -259,11 +344,11 @@ function youPage(){
  const readingTime=typeof window.formatReadingTime==='function'?window.formatReadingTime(state.minutes):Math.floor(Number(state.minutes)||0)+'m';
  const initial=esc(state.name.trim()[0]?.toUpperCase()||'E');
  const membership=currentUser?.echo_pro_plus?'ECHO READER PRO PLUS':currentUser?.echo_plus?'ECHO PLUS':'ACCOUNT';
- return `<div class="page profile-page">${heading('YOUR ECHO READER','Your profile','Your reading life, preferences and account details.')}
+ return `<div class="page profile-page"><h1>Profile</h1>
   <section class="profile-hero">
    <div class="profile-identity">
     <div class="profile-mark ${state.avatar?'has-photo':''}">${state.avatar?`<img src="${esc(state.avatar)}" alt="${esc(state.name)} profile picture">`:initial}</div>
-    <div class="profile-copy"><span class="eyebrow">YOUR READING ROOM</span><h2>${esc(state.name)}</h2><p>${esc(currentUser?.email||'Your personal reading space')}</p>
+    <div class="profile-copy"><h2>${esc(state.name)}</h2><p>${esc(currentUser?.email||'Your personal reading space')}</p>
      <div class="profile-actions"><button class="muted-link" data-avatar-upload>${state.avatar?'Change profile picture':'Upload profile picture'}</button>${state.avatar?'<button class="muted-link" data-remove-avatar>Remove picture</button>':''}<button class="muted-link" data-rename>Change display name</button></div>
     </div>
    </div>
@@ -278,6 +363,7 @@ function youPage(){
    <div class="metric"><span class="metric-icon">${uiIcon('headphones',18)}</span><strong>${state.sessions}</strong><span>READING SESSIONS</span></div>
    <div class="metric"><span class="metric-icon">${uiIcon('library',18)}</span><strong>${state.books.length}</strong><span>BOOKS ON YOUR SHELF</span></div>
   </section>
+  <section class="section panel profile-plans"><div><span class="eyebrow">YOUR ROUTINE</span><h3>Reading plans</h3><p>Set a reading goal and track the days you spend with a book.</p></div><a class="btn" href="#plans">${uiIcon('calendar',17)} View plans</a></section>
   <section class="section panel profile-settings">
    <div class="profile-section-heading"><div><span class="eyebrow">MAKE IT YOURS</span><h3>Reading preferences</h3></div><p>Your choices are saved automatically.</p></div>
    <div class="profile-setting-row"><div><strong>Speech speed</strong><span>Set the pace for read-aloud narration.</span></div><label class="profile-setting-control" for="speed-setting"><span class="sr-only">Speech speed</span><select id="speed-setting" aria-label="Speech speed">${[0.75,0.9,1,1.1,1.25,1.5].map(x=>`<option value="${x}" ${state.speed===x?'selected':''}>${x}×</option>`).join('')}</select></label></div>
@@ -292,6 +378,8 @@ function youPage(){
 }
 function searchPage(q){const found=state.books.filter(b=>(b.title+' '+b.author+' '+b.genre+' '+b.tone).toLowerCase().includes(q));return `<div class="page">${heading('SEARCH','Results for “'+esc(q)+'”',`${found.length} ${found.length===1?'story':'stories'} in your local collection`)}<div class="grid books">${found.map(card).join('')}</div>${!found.length?`<div class="empty"><h3>No matching titles</h3><p>Try another title, author, or mood.</p></div>`:''}</div>`}
 function renderPlayer(){
+ const homeControl = document.querySelector('.home-book-actions [data-play]');
+ if (homeControl) homeControl.innerHTML = homeListenLabel(homeControl.dataset.play);
  const el=document.querySelector('#player');
  const b=state.books.find(x=>x.id===state.player);
  if(!el)return;
@@ -302,7 +390,6 @@ function renderPlayer(){
  const finished=position>=duration&&!playbackActive&&!playbackPaused;
  const status=playbackActive?'Now listening':finished?'Listening complete':playbackPaused?'Paused':'Ready to listen';
  const action=playbackActive?'Pause narration':finished?'Replay narration':position>0?'Resume narration':'Play narration';
- const voice=String(state.voice||'').startsWith('cloud:')?'Echo Voice · '+String(state.voice).split('-').pop():currentVoiceName();
  const icon=(name,size=20)=>typeof uiIcon==='function'?uiIcon(name,size):'';
  el.hidden=false;
  el.dataset.playbackState=playbackActive?'playing':playbackPaused?'paused':'ready';
@@ -319,11 +406,11 @@ function renderPlayer(){
   </div>
   <div class="player-session">
    <div class="player-timeline">
-    <input class="player-range" data-player-progress type="range" min="0" max="${Math.ceil(duration)}" step="1" value="${Math.floor(position)}" aria-label="Narration position" aria-describedby="player-time-note">
-    <div class="player-times"><span data-elapsed>${formatTime(position)}</span><small id="player-time-note">Estimated timing</small><span data-duration>${formatTime(duration)}</span></div>
+    <div class="narration-visual" data-player-waveform aria-hidden="true"></div>
+    <input class="player-seek" type="range" min="0" step="1" aria-label="Narration position">
+    <div class="player-times"><span data-elapsed>${formatTime(position)}</span><span data-duration>${formatTime(duration)}</span></div>${photoCredit(b)}
    </div>
    <div class="player-controls">
-    <span class="player-voice" title="${esc(voice)} · ${esc(state.speed)}×">${icon('headphones',14)}<span>${esc(voice)}</span><b>${esc(state.speed)}×</b></span>
     <div class="player-buttons" role="group" aria-label="Narration controls">
      <button type="button" class="player-skip" data-seek-step="-10" aria-label="Back 10 seconds" title="Back 10 seconds">${icon('skipBack',20)}<small>10</small></button>
      <button type="button" class="player-play" data-listen="${esc(b.id)}" aria-label="${action}" title="${action}">${icon(playbackActive?'pause':'play',22)}</button>
@@ -334,7 +421,7 @@ function renderPlayer(){
   </div>`;
  updatePlayerTimeline();
  refreshReaderTransport();
- if(window.readerMotion&&typeof window.readerMotion.showPlayer==='function')window.readerMotion.showPlayer(el,b.id);
+ if(window.readerMotion&&typeof window.readerMotion.showPlayer==='function'){window.readerMotion.showPlayer(el,b.id);updatePlayerTimeline()}
 }
 function refreshReaderTransport(){
  const button=document.querySelector('#reader-content [data-listen]');if(!button)return;
@@ -343,48 +430,45 @@ function refreshReaderTransport(){
  button.innerHTML=uiIcon(playing?'pause':'play',16)+' '+label;
  button.setAttribute('aria-label',label+' narration');
 }
-function openReader(id){const b=state.books.find(x=>x.id===id);if(!b)return;activeBook=b;const d=document.querySelector('#reader-dialog');document.querySelector('#reader-content').innerHTML=`<div class="reader-head"><strong>${esc(b.title)}</strong><div class="reader-toolbar"><select id="reader-voice" aria-label="Reading voice">${voiceOptions()}</select><select id="reader-speed" aria-label="Narration speed">${[0.75,0.9,1,1.1,1.25,1.5].map(x=>`<option value="${x}" ${state.speed===x?'selected':''}>${x}×</option>`).join('')}</select><button class="btn small primary" data-listen="${esc(b.id)}">${uiIcon('play',16)} Listen</button><button class="btn small" data-close-reader>Done</button></div></div><article class="reader-body">${esc(b.text||'This book has no readable text yet. Import a .txt, .md or .pdf book to read it here.')}</article>`;if(!d.open)d.showModal();refreshReaderTransport();if(typeof mountLibraryActions==='function')mountLibraryActions()}
+function openReader(id,paged=false){const b=state.books.find(x=>x.id===id);if(!b)return;activeBook=b;const d=document.querySelector('#reader-dialog');document.querySelector('#reader-content').innerHTML=`<div class="reader-head"><strong>${esc(b.title)}</strong><div class="reader-toolbar"><select id="reader-voice" aria-label="Reading voice">${voiceOptions()}</select><select id="reader-speed" aria-label="Narration speed">${[0.75,0.9,1,1.1,1.25,1.5].map(x=>`<option value="${x}" ${state.speed===x?'selected':''}>${x}×</option>`).join('')}</select><button class="btn small primary" data-listen="${esc(b.id)}">${uiIcon('play',16)} Listen</button><button class="btn small" data-close-reader>Done</button></div></div><article class="reader-body">${paged && b.text?'':esc(b.text||'This book has no readable text yet. Import a .epub, .txt, .md or .pdf book to read it here.')}</article>`;if(!d.open)d.showModal();refreshReaderTransport();if(typeof mountLibraryActions==='function')mountLibraryActions()}
 function hideSplash(){try{if(window.echoHideSplash)window.echoHideSplash()}catch{}}
 function notify(s){if(typeof recordReaderNotification==='function')recordReaderNotification(s);playUiSound('notification');const t=document.querySelector('#toast');t.textContent=s;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600)}
 function openBook(id){const b=state.books.find(x=>x.id===id);if(!b)return;state.sessions++;save();trackActivity('book_open',b.title);location.hash=`read/${encodeURIComponent(id)}`}
 function download(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-document.addEventListener('click',e=>{const t=e.target.closest('button,a,[data-open]');if(!t)return;if(t.dataset.planRequest){planRequest(t.dataset.planRequest);return}if(t.dataset.avatarUpload!==undefined){document.querySelector('#avatar-picker').click();return}if(t.dataset.removeAvatar!==undefined){state.avatar=null;save();render();notify('Profile picture removed.');return}if(t.dataset.seekStep!==undefined){shiftPlayback(t.dataset.seekStep);return}if(t.dataset.route){location.hash=t.dataset.route;return}if(t.dataset.read){openReader(t.dataset.read);return}if(t.dataset.play||t.dataset.listen){toggleSpeech(t.dataset.play||t.dataset.listen);return}if(t.dataset.stop!==undefined){stopPlayback();return}if(t.dataset.open){openBook(t.dataset.open);return}if(t.dataset.import!==undefined){playUiSound('import');document.querySelector('#file-picker').click();return}if(t.dataset.closeReader!==undefined){closeReader();return}if(t.dataset.filter){activeFilter=t.dataset.filter;render();return}if(t.dataset.mood){activeFilter=t.dataset.mood;render();return}if(t.dataset.saveLater){state.savedBookIds=Array.isArray(state.savedBookIds)?state.savedBookIds:[];const i=state.savedBookIds.indexOf(t.dataset.saveLater);i<0?state.savedBookIds.push(t.dataset.saveLater):state.savedBookIds.splice(i,1);save();render();notify(i<0?'Saved for later.':'Removed from Saved.');return}if(t.dataset.fav){const i=state.favorites.indexOf(t.dataset.fav);i<0?state.favorites.push(t.dataset.fav):state.favorites.splice(i,1);save();render();notify(i<0?'Saved to your library.':'Removed from favorites.');return}if(t.dataset.newPlan!==undefined){const title=prompt('What would you like to call your reading plan?');if(title?.trim()){state.plans.unshift({id:'p'+Date.now(),title:title.trim(),detail:'A reading rhythm made by you.',days:7,done:0,tag:'YOUR PLAN'});save();render()}return}if(t.dataset.rename!==undefined){const name=prompt('What name should Echo Reader use?',state.name);if(name?.trim()){state.name=name.trim();save();render()}return}if(t.dataset.export!==undefined){download('echo-reader-library.json',JSON.stringify(state,null,2),'application/json');return}if(t.dataset.sort!==undefined){state.books.reverse();save();render();notify('Shelf order updated.')}});
-document.addEventListener('input',e=>{if(e.target.matches('[data-player-progress]'))updatePlayerTimeline(Number(e.target.value))});
-document.addEventListener('change',e=>{if(e.target.id==='voice-setting'||e.target.id==='reader-voice'){state.voice=e.target.value||'';save();if(state.player&&playbackActive){if(Number.isFinite(state.playerCharacter))playFromCharacter(state.player,state.playerCharacter);else playFromPosition(state.player,currentPlayerPosition())}else renderPlayer();const picked=voiceFor();notify(picked?`Reading voice set to ${picked.name}.`:'Using the best voice on this device.');return}if(e.target.matches('[data-player-progress]')){seekPlayback(Number(e.target.value));return}if(e.target.matches('[data-plan-check]')){const p=state.plans.find(x=>x.id===e.target.dataset.planCheck);if(p){p.done=Math.max(0,Math.min(p.days,p.done+(e.target.checked?1:-1)));save();render()}}if(e.target.id==='speed-setting'||e.target.id==='reader-speed'){const position=currentPlayerPosition();const wasPlaying=playbackActive;const book=state.books.find(x=>x.id===state.player);const text=book?playbackText(book):'';const character=Number.isFinite(state.playerCharacter)?state.playerCharacter:Math.floor(position/Math.max(1,state.playerDuration)*text.length);state.speed=Number(e.target.value);if(book){state.playerDuration=estimateDuration(text);state.playerPosition=character/Math.max(1,text.length)*state.playerDuration;state.playerCharacter=character;if(wasPlaying)playFromCharacter(state.player,character);else{save();renderPlayer()}}else save()}});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-sort]');if(!t)return;e.preventDefault();e.stopImmediatePropagation();activeSort=t.dataset.nextSort||'title';render();notify(`Sorted by ${activeSort==='recent'?'recently added':activeSort}.`)},true);
+document.addEventListener('click',e=>{const t=e.target.closest('button,a,[data-open]');if(!t)return;if(t.dataset.planRequest){planRequest(t.dataset.planRequest);return}if(t.dataset.avatarUpload!==undefined){document.querySelector('#avatar-picker').click();return}if(t.dataset.removeAvatar!==undefined){state.avatar=null;save();render();notify('Profile picture removed.');return}if(t.dataset.seekStep!==undefined){shiftPlayback(t.dataset.seekStep);return}if(t.dataset.route){location.hash=t.dataset.route;return}if(t.dataset.read){openReader(t.dataset.read);return}if(t.dataset.play||t.dataset.listen){toggleSpeech(t.dataset.play||t.dataset.listen);return}if(t.dataset.stop!==undefined){stopPlayback();return}if(t.dataset.open){openBook(t.dataset.open);return}if(t.dataset.import!==undefined){playUiSound('import');document.querySelector('#file-picker').click();return}if(t.dataset.closeReader!==undefined){closeReader();return}if(t.dataset.filter){activeFilter=t.dataset.filter;render();return}if(t.dataset.mood){activeFilter=t.dataset.mood;render();return}if(t.dataset.saveLater){state.savedBookIds=Array.isArray(state.savedBookIds)?state.savedBookIds:[];const i=state.savedBookIds.indexOf(t.dataset.saveLater);i<0?state.savedBookIds.push(t.dataset.saveLater):state.savedBookIds.splice(i,1);save();render();notify(i<0?'Saved for later.':'Removed from Saved.');return}if(t.dataset.fav){const i=state.favorites.indexOf(t.dataset.fav);i<0?state.favorites.push(t.dataset.fav):state.favorites.splice(i,1);save();render();notify(i<0?'Saved to your library.':'Removed from favorites.');return}if(t.dataset.newPlan!==undefined){const title=prompt('What would you like to call your reading plan?');if(title?.trim()){state.plans.unshift({id:'p'+Date.now(),title:title.trim(),detail:'A reading rhythm made by you.',days:7,done:0,tag:'YOUR PLAN'});save();render()}return}if(t.dataset.rename!==undefined){const name=prompt('What name should Echo Reader use?',state.name);if(name?.trim()){state.name=name.trim();save();render()}return}if(t.dataset.export!==undefined){download('echo-reader-library.json',JSON.stringify(state,null,2),'application/json');return}});
+document.addEventListener('click',event=>{const waveform=event.target.closest('[data-player-waveform]');if(!waveform||event.detail===0)return;const bounds=waveform.getBoundingClientRect();if(bounds.width<=0)return;const fraction=Math.max(0,Math.min(1,(event.clientX-bounds.left)/bounds.width));seekPlayback(fraction*(Number(state.playerDuration)||1))});
+document.addEventListener('input', event=>{
+ const slider=event.target;
+ if(!slider.matches('.player-seek'))return;
+ slider.dataset.scrubbing='true';
+ updatePlayerTimeline(slider.valueAsNumber);
+});
+document.addEventListener('change', event=>{
+ const slider=event.target;
+ if(!slider.matches('.player-seek'))return;
+ const focused=document.activeElement===slider;
+ delete slider.dataset.scrubbing;
+ seekPlayback(slider.valueAsNumber);
+ if(focused)document.querySelector('.player-seek')?.focus({preventScroll:true});
+});
+document.addEventListener('pointercancel', event=>{
+ if(!event.target.matches('.player-seek'))return;
+ delete event.target.dataset.scrubbing;
+ updatePlayerTimeline();
+});
+document.addEventListener('change',e=>{if(e.target.id==='voice-setting'||e.target.id==='reader-voice'){state.voice=e.target.value||'';save();if(state.player&&playbackActive){if(Number.isFinite(state.playerCharacter))playFromCharacter(state.player,state.playerCharacter);else playFromPosition(state.player,currentPlayerPosition())}else renderPlayer();const picked=voiceFor();notify(picked?`Reading voice set to ${picked.name}.`:'Using the best voice on this device.');return}if(e.target.matches('[data-plan-check]')){const p=state.plans.find(x=>x.id===e.target.dataset.planCheck);if(p){p.done=Math.max(0,Math.min(p.days,p.done+(e.target.checked?1:-1)));save();render()}}if(e.target.id==='speed-setting'||e.target.id==='reader-speed'){const position=currentPlayerPosition();const wasPlaying=playbackActive;const book=state.books.find(x=>x.id===state.player);const text=book?playbackText(book):'';const character=Number.isFinite(state.playerCharacter)?state.playerCharacter:Math.floor(position/Math.max(1,state.playerDuration)*text.length);state.speed=Number(e.target.value);if(book){state.playerDuration=estimateDuration(text);state.playerPosition=character/Math.max(1,text.length)*state.playerDuration;state.playerCharacter=character;if(wasPlaying)playFromCharacter(state.player,character);else{save();renderPlayer()}}else save()}});
 document.querySelector('#global-search').addEventListener('input',render);
 document.querySelector('#avatar-picker').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{state.avatar=await avatarFromFile(file);save();renderAvatar();if(route()==='you')render();notify('Profile picture updated.')}catch{notify('That image could not be opened. Try another photo.')}finally{e.target.value=''}});
 document.querySelector('#reader-dialog').addEventListener('click',e=>{if(e.target.id==='reader-dialog')closeReader()});
 document.querySelector('#reader-dialog').addEventListener('cancel',e=>{e.preventDefault();closeReader()});
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
 if('speechSynthesis'in window){loadVoices();window.speechSynthesis.onvoiceschanged=()=>{loadVoices();const sel=document.querySelector('#reader-voice')||document.querySelector('#voice-setting');if(sel&&!sel.dataset.touched){sel.innerHTML=voiceOptions()}if(state.player)renderPlayer()}}
-const LEGAL_VERSION='2026-12-13';
-const legalNotices={
-  terms:{
-    eyebrow:'ECHO READER LEGAL',
-    title:'Terms of Service',
-    full:'terms.html',
-    body:'<p>Use Echo Reader only with books and files that you own or have permission to process. You keep ownership of your content and give Echo Reader only the limited permission needed to import, store, sync and narrate it for you.</p><p>Keep your account secure and do not misuse the service. Narration and AI features may make mistakes, so important output should be checked.</p>'
-  },
-  privacy:{
-    eyebrow:'YOUR DATA AT ECHO READER',
-    title:'Privacy Policy',
-    full:'privacy.html',
-    body:'<p>Echo Reader uses your account details, library and activity data to run the service, sync your reading and provide support.</p><p><strong>What authorised staff can see:</strong> the ordinary admin dashboard can show your name, email, membership and account status, book titles, reading progress, recent activity and support messages.</p><p>Cloud sync may store imported book text, cover images and your profile picture. These are not shown in the ordinary admin dashboard, but authorised technical or support staff may access stored data when necessary to operate, secure or support the service. Echo Reader never receives your Google password.</p>'
-  }
-};
 function renderAuth(mode='login',message=''){
   hideSplash();authMode=mode;const signup=mode==='signup';const view=document.querySelector('#auth-view');view.hidden=false;document.querySelector('.app-shell').hidden=true;if(typeof syncEchoAssistantAccess==='function')syncEchoAssistantAccess();
-  const legalLinks='<a href="terms.html" data-legal-open="terms">Terms of Service</a> and acknowledge the <a href="privacy.html" data-legal-open="privacy">Privacy Policy</a>';
-  const consent=signup?`<div class="auth-legal-consent"><input id="terms-accepted" name="terms_accepted" type="checkbox" required><label for="terms-accepted">I agree to the ${legalLinks}.</label></div>`:'';
-  const legalNote=signup?`Google sign-up also requires agreement to the ${legalLinks}.`:`By continuing, you agree to the ${legalLinks}.`;
-  view.innerHTML=`<section class="auth-card"><a class="auth-brand" href="#"><img src="echo-reader-logo.jpeg?v=echo-reader-dashboard-4" alt=""><span>Echo Reader</span></a><div class="eyebrow">YOUR PERSONAL READING ROOM</div><h1>${signup?'Create your account':'Welcome back'}</h1><p class="subtle">${signup?'Sign up to keep your books and plans together.':'Log in to continue to your books and plans.'}</p><div class="auth-tabs"><button type="button" data-auth-mode="login" class="${!signup?'active':''}">Log in</button><button type="button" data-auth-mode="signup" class="${signup?'active':''}">Sign up</button></div><form id="auth-form" novalidate>${signup?`<label>Display name<input name="name" type="text" autocomplete="name" maxlength="80" required placeholder="Your name"></label>`:''}<label>Email address<input name="email" type="email" autocomplete="${signup?'email':'username'}" maxlength="254" required placeholder="you@example.com"></label><label>Password<input name="password" type="password" autocomplete="${signup?'new-password':'current-password'}" minlength="10" maxlength="72" required placeholder="At least 10 characters"></label>${consent}<div class="auth-message" role="status" aria-live="polite">${esc(message)}</div><button class="btn primary auth-submit" type="submit">${signup?'Create account':'Log in'}</button></form><div class="auth-provider-divider" role="separator" aria-label="Or continue with"><span>or continue with</span></div><a class="auth-google is-checking" data-google-auth aria-disabled="true" href="/api/google_auth.php?action=start"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#4285F4" d="M43.6 24.5c0-1.6-.1-3.1-.4-4.6H24v8.7h11c-.5 2.8-2.1 5.2-4.5 6.8v5.6h7.3c4.3-4 6.8-9.9 6.8-16.5z"/><path fill="#34A853" d="M24 44c5.9 0 10.8-2 14.4-5.3L31 33.1c-2 1.3-4.4 2-7 2-5.4 0-10-3.6-11.6-8.5H4.9v5.7C8.5 39.2 15.7 44 24 44z"/><path fill="#FBBC05" d="M12.4 26.6c-.4-1.3-.7-2.7-.7-4.1s.2-2.8.7-4.1v-5.7H4.9C3.4 15.6 2.5 19 2.5 22.5s.9 6.9 2.4 9.9l7.5-5.8z"/><path fill="#EA4335" d="M24 10.1c3.2 0 6 1.1 8.2 3.3l6.2-6.2C34.8 3.8 29.9 1 24 1 15.7 1 8.5 5.8 4.9 12.6l7.5 5.7c1.6-4.8 6.2-8.2 11.6-8.2z"/></svg><span>Checking Google sign-in…</span></a><div class="auth-recovery-links"><button type="button" data-auth-route="recover">Forgot password?</button><button type="button" data-auth-route="recover">Didn't get the verification email?</button></div><p class="auth-legal-note">${legalNote}</p></section>`;
+  view.innerHTML=`<section class="auth-card"><a class="auth-brand" href="#"><img src="echo-reader-logo.jpeg?v=echo-reader-dashboard-4" alt=""><span>Echo Reader</span></a><div class="eyebrow">YOUR PERSONAL READING ROOM</div><h1>${signup?'Create your account':'Welcome back'}</h1><p class="subtle">${signup?'Sign up to keep your books and plans together.':'Log in to continue to your books and plans.'}</p><div class="auth-tabs"><button type="button" data-auth-mode="login" class="${!signup?'active':''}">Log in</button><button type="button" data-auth-mode="signup" class="${signup?'active':''}">Sign up</button></div><form id="auth-form" novalidate>${signup?`<label>Display name<input name="name" type="text" autocomplete="name" maxlength="80" required placeholder="Your name"></label>`:''}<label>Email address<input name="email" type="email" autocomplete="${signup?'email':'username'}" maxlength="254" required placeholder="you@example.com"></label><label>Password<input name="password" type="password" autocomplete="${signup?'new-password':'current-password'}" minlength="10" maxlength="72" required placeholder="At least 10 characters"></label><div class="auth-message" role="status" aria-live="polite">${esc(message)}</div><button class="btn primary auth-submit" type="submit">${signup?'Create account':'Log in'}</button></form><div class="auth-provider-divider" role="separator" aria-label="Or continue with"><span>or continue with</span></div><a class="auth-google is-checking" data-google-auth aria-disabled="true" href="/api/google_auth.php?action=start"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#4285F4" d="M43.6 24.5c0-1.6-.1-3.1-.4-4.6H24v8.7h11c-.5 2.8-2.1 5.2-4.5 6.8v5.6h7.3c4.3-4 6.8-9.9 6.8-16.5z"/><path fill="#34A853" d="M24 44c5.9 0 10.8-2 14.4-5.3L31 33.1c-2 1.3-4.4 2-7 2-5.4 0-10-3.6-11.6-8.5H4.9v5.7C8.5 39.2 15.7 44 24 44z"/><path fill="#FBBC05" d="M12.4 26.6c-.4-1.3-.7-2.7-.7-4.1s.2-2.8.7-4.1v-5.7H4.9C3.4 15.6 2.5 19 2.5 22.5s.9 6.9 2.4 9.9l7.5-5.8z"/><path fill="#EA4335" d="M24 10.1c3.2 0 6 1.1 8.2 3.3l6.2-6.2C34.8 3.8 29.9 1 24 1 15.7 1 8.5 5.8 4.9 12.6l7.5 5.7c1.6-4.8 6.2-8.2 11.6-8.2z"/></svg><span>Checking Google sign-in…</span></a><div class="auth-recovery-links"><button type="button" data-auth-route="recover">Forgot password?</button><button type="button" data-auth-route="recover">Didn't get the verification email?</button></div><p class="auth-privacy">Admins can see your email, book titles and progress, Echo Plus status, recent usage and support messages. Book text and profile photos are not shown.</p></section>`;
   refreshGoogleAuthAvailability();
 }
-function openLegalNotice(kind){
-  const notice=legalNotices[kind];const dialog=document.querySelector('#legal-dialog');if(!notice||!dialog)return;
-  document.querySelector('#legal-eyebrow').textContent=notice.eyebrow;document.querySelector('#legal-title').textContent=notice.title;document.querySelector('#legal-content').innerHTML=notice.body;const full=document.querySelector('[data-legal-full]');full.href=notice.full;full.textContent='Read the full '+notice.title;dialog.showModal();
-}
-function closeLegalNotice(){const dialog=document.querySelector('#legal-dialog');if(dialog?.open)dialog.close()}
 function applyGoogleAuthStatus(){
   document.querySelectorAll('[data-google-auth],[data-google-link]').forEach(link=>{const available=googleAuthStatus==='available';link.classList.toggle('is-unavailable',!available);link.classList.toggle('is-checking',googleAuthStatus==='checking');link.setAttribute('aria-disabled',String(!available));const label=link.querySelector('span');if(label&&link.matches('[data-google-auth]'))label.textContent=available?'Continue with Google':googleAuthStatus==='checking'?'Checking Google sign-in…':'Google sign-in is available on the hosted app';});
 }
@@ -429,16 +513,12 @@ document.querySelector('#auth-view').addEventListener('click',e=>{
   const mode=e.target.closest('[data-auth-mode]');if(mode){renderAuth(mode.dataset.authMode);return}
   const route=e.target.closest('[data-auth-route]');if(route){if(route.dataset.authRoute==='recover')renderRecoveryPage();else renderAuth('login');return}
 });
-document.addEventListener('click',e=>{const opener=e.target.closest('[data-legal-open]');if(opener){e.preventDefault();openLegalNotice(opener.dataset.legalOpen);return}if(e.target.closest('[data-legal-close]')){closeLegalNotice();return}});
-document.querySelector('#legal-dialog').addEventListener('click',e=>{if(e.target.id==='legal-dialog')closeLegalNotice()});
-document.addEventListener('click',async e=>{const link=e.target.closest('[data-google-auth],[data-google-link]');if(!link)return;if(link.matches('[data-google-auth]')&&authMode==='signup'){const consent=document.querySelector('#auth-form [name="terms_accepted"]');if(consent&&!consent.checked){e.preventDefault();const status=document.querySelector('#auth-view .auth-message');if(status)status.textContent='Please agree to the Terms of Service and acknowledge the Privacy Policy before continuing.';consent.focus();return}}if(googleAuthStatus==='available')return;e.preventDefault();const available=await refreshGoogleAuthAvailability(true);if(available){location.assign(link.href);return}const message='Google sign-in is not available in this local preview. Open the hosted PHP app after its Google settings are added.';const status=document.querySelector('#auth-view .auth-message');if(status&&!document.querySelector('#auth-view')?.hidden)status.textContent=message;else notify(message)},true);
+document.addEventListener('click',async e=>{const link=e.target.closest('[data-google-auth],[data-google-link]');if(!link||googleAuthStatus==='available')return;e.preventDefault();const available=await refreshGoogleAuthAvailability(true);if(available){location.assign(link.href);return}const message='Google sign-in is not available in this local preview. Open the hosted PHP app after its Google settings are added.';const status=document.querySelector('#auth-view .auth-message');if(status&&!document.querySelector('#auth-view')?.hidden)status.textContent=message;else notify(message)},true);
 document.querySelector('#auth-view').addEventListener('submit',async e=>{
   const form=e.target;
   if(form.id==='auth-form'){
-    e.preventDefault();const button=form.querySelector('[type="submit"]'),message=form.querySelector('.auth-message'),fields=new FormData(form);
-    if(authMode==='signup'&&!form.elements.terms_accepted?.checked){message.textContent='Please agree to the Terms of Service and acknowledge the Privacy Policy before creating your account.';form.elements.terms_accepted?.focus();return}
-    const body={email:String(fields.get('email')||'').trim(),password:String(fields.get('password')||'')};
-    if(authMode==='signup'){body.name=String(fields.get('name')||'').trim();body.terms_accepted=true;body.terms_version=LEGAL_VERSION;body.privacy_version=LEGAL_VERSION}
+    e.preventDefault();const button=form.querySelector('[type="submit"]'),message=form.querySelector('.auth-message'),fields=new FormData(form),body={email:String(fields.get('email')||'').trim(),password:String(fields.get('password')||'')};
+    if(authMode==='signup')body.name=String(fields.get('name')||'').trim();
     button.disabled=true;message.textContent=authMode==='signup'?'Creating your account…':'Logging in…';
     try{const result=await requestJSON('/api/auth.php?action='+authMode,{method:'POST',body:JSON.stringify(body)});
       if(result.verification_required){message.textContent=result.message||'Check your email for a verification link.';button.disabled=false;return}
@@ -735,11 +815,62 @@ document.addEventListener('submit',async e=>{
 function trackActivity(event,bookTitle=''){if(!currentUser||!userCan('platform.reading'))return;fetch('/api/activity.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({event,book_title:bookTitle})}).catch(()=>{})}
 
 function coverImageFromFile(file){return new Promise((resolve,reject)=>{const image=new Image();const url=URL.createObjectURL(file);image.onload=()=>{try{const width=480,height=720,scale=Math.max(width/image.naturalWidth,height/image.naturalHeight),cropWidth=width/scale,cropHeight=height/scale,sx=(image.naturalWidth-cropWidth)/2,sy=(image.naturalHeight-cropHeight)/2,canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;canvas.getContext('2d').drawImage(image,sx,sy,cropWidth,cropHeight,0,0,width,height);resolve(canvas.toDataURL('image/jpeg',0.78))}catch(error){reject(error)}finally{URL.revokeObjectURL(url)}};image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Could not read cover image'))};image.src=url})}
+async function askForImportedCover(title,file){
+ const image=await coverImageFromFile(file),dialog=document.createElement('dialog');
+ dialog.className='reader-dialog import-cover-choice';
+ dialog.setAttribute('aria-labelledby','import-cover-choice-title');
+ dialog.innerHTML=`<div class="import-cover-choice-content">
+  <h2 id="import-cover-choice-title">Choose a cover</h2>
+  <p>We found cover artwork for <strong>${esc(title)}</strong>. Choose what to show in your library.</p>
+  <img src="${esc(image)}" alt="Detected cover for ${esc(title)}">
+  <div class="import-cover-choice-actions">
+   <button type="button" class="btn primary" data-cover-choice="cover" autofocus>Use this cover</button>
+   <button type="button" class="btn" data-cover-choice="colors">Use EchoReader colors</button>
+  </div>
+ </div>`;
+ document.body.append(dialog);
+ return new Promise(resolve=>{
+  dialog.querySelectorAll('[data-cover-choice]').forEach(button=>button.addEventListener('click',()=>dialog.close(button.dataset.coverChoice)));
+  dialog.addEventListener('cancel',event=>{event.preventDefault();dialog.close('colors')});
+  dialog.addEventListener('close',()=>{const choice=dialog.returnValue;dialog.remove();resolve(choice==='cover'?image:null)},{once:true});
+  dialog.showModal();
+ });
+}
 function closeReader(){readerRouted=false;const dialog=document.querySelector('#reader-dialog');if(dialog&&dialog.open)dialog.close();if(location.hash.startsWith('#read')){location.hash='books'}else{try{render()}catch{}}}
 function markdownToText(raw){return String(raw||'').replace(/\r\n?/g,'\n').replace(/```[\s\S]*?```/g,block=>block.replace(/```[^\n]*\n?/g,'').replace(/\n```$/,'')).replace(/!\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/^\s{0,3}#{1,6}\s+/gm,'').replace(/^\s{0,3}>\s?/gm,'').replace(/(\*\*|__)(.*?)\1/g,'$2').replace(/(\*|_)(.*?)\1/g,'$2').replace(/`([^`]+)`/g,'$1').replace(/^\s*[-*+]\s+/gm,'\u2022 ').replace(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/gm,'').replace(/\n{3,}/g,'\n\n').trim()}
 let pdfLibPromise=null;
 function loadPdfLib(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);if(pdfLibPromise)return pdfLibPromise;pdfLibPromise=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';script.onload=()=>{try{window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';resolve(window.pdfjsLib)}catch(error){reject(new Error('The PDF reader could not start.'))}};script.onerror=()=>{pdfLibPromise=null;reject(new Error('The PDF reader could not be downloaded. Check your connection.'))};document.head.appendChild(script)});return pdfLibPromise}
-async function pdfTextFromFile(file){const lib=await loadPdfLib();const data=new Uint8Array(await file.arrayBuffer());const pdf=await lib.getDocument({data}).promise;const lines=[];for(let pageNumber=1;pageNumber<=pdf.numPages;pageNumber++){const page=await pdf.getPage(pageNumber);const content=await page.getTextContent();let line='';let lastTop=null;for(const item of content.items){if(typeof item.str!=='string')continue;const top=item.transform?item.transform[5]:null;if(lastTop!==null&&top!==null&&Math.abs(top-lastTop)>2){if(line.trim())lines.push(line.trim());line=''}line+=item.str;if(item.hasEOL){if(line.trim())lines.push(line.trim());line=''}if(top!==null)lastTop=top}if(line.trim())lines.push(line.trim());lines.push('')}return lines.join('\n').replace(/\n{3,}/g,'\n\n').trim()}
+async function pdfBookFromFile(file){
+ const lib=await loadPdfLib(),data=new Uint8Array(await file.arrayBuffer()),pdf=await lib.getDocument({data}).promise;
+ const firstPage=await pdf.getPage(1),baseViewport=firstPage.getViewport({scale:1});
+ let cover=null,coverError=null;
+ try{
+  const scale=Math.min(2,1440/Math.max(baseViewport.width,baseViewport.height),Math.max(960/baseViewport.width,1440/baseViewport.height));
+  const viewport=firstPage.getViewport({scale}),canvas=document.createElement('canvas');
+  canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+  const context=canvas.getContext('2d',{alpha:false});
+  if(!context)throw Error('PDF cover rendering is unavailable.');
+  await firstPage.render({canvasContext:context,viewport}).promise;
+  cover=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('Could not render the PDF cover.')),'image/jpeg',.84));
+  canvas.width=0;canvas.height=0;
+ }catch(error){coverError=error}
+ const lines=[];
+ for(let pageNumber=1;pageNumber<=pdf.numPages;pageNumber++){
+  const page=pageNumber===1?firstPage:await pdf.getPage(pageNumber),content=await page.getTextContent();
+  let line='',lastTop=null;
+  for(const item of content.items){
+   if(typeof item.str!=='string')continue;
+   const top=item.transform?item.transform[5]:null;
+   if(lastTop!==null&&top!==null&&Math.abs(top-lastTop)>2){if(line.trim())lines.push(line.trim());line=''}
+   line+=item.str;
+   if(item.hasEOL){if(line.trim())lines.push(line.trim());line=''}
+   if(top!==null)lastTop=top;
+  }
+  if(line.trim())lines.push(line.trim());
+  lines.push('');
+ }
+ return {text:lines.join('\n').replace(/\n{3,}/g,'\n\n').trim(),cover,coverError};
+}
 function bookBase(name){return name.replace(/\.[^.]+$/,'').toLowerCase().replace(/\s+cover$/,'').replace(/[-_\s]+/g,' ').trim()}
 function celebratePlan(title){playUiSound('notification');const celebration=document.createElement('div');celebration.className='plan-celebration';celebration.setAttribute('role','status');celebration.setAttribute('aria-live','polite');celebration.innerHTML=`<div class="celebration-confetti" aria-hidden="true">${Array.from({length:12},(_,i)=>`<i style="--i:${i};--dx:${(i-6)*12}px;--rotation:${i*75}deg;left:${20+i*5}%"></i>`).join('')}</div><div class="celebration-message"><span class="celebration-spark">✦</span><strong>Plan complete!</strong><span>${esc(title)} — congratulations.</span></div>`;document.body.append(celebration);setTimeout(()=>celebration.remove(),2800)}
 document.addEventListener('click',e=>{const remove=e.target.closest('[data-remove-plan]');if(!remove)return;const plan=state.plans.find(p=>p.id===remove.dataset.removePlan);if(!plan)return;state.plans=state.plans.filter(p=>p.id!==plan.id);save();render();notify('Reading plan removed.')});
@@ -747,29 +878,41 @@ document.addEventListener('change',e=>{if(e.target.matches('[data-plan-check]')&
 document.querySelector('#file-picker').addEventListener('change',async e=>{
   const files=Array.from(e.target.files||[]);
   if(!files.length)return;
-  const isBook=file=>/\.(txt|md|markdown|pdf)$/i.test(file.name);
+  const isBook=file=>/\.(txt|md|markdown|pdf|epub)$/i.test(file.name);
   const textFiles=files.filter(isBook);
   const imageFiles=files.filter(file=>/^image\/(jpeg|png|webp)$/i.test(file.type)||/\.(jpe?g|png|webp)$/i.test(file.name));
-  if(!textFiles.length){notify('Choose a .txt, .md or .pdf book. You can select its cover image at the same time.');e.target.value='';return}
-  let added=0;
+  if(!textFiles.length){notify('Choose a .epub, .txt, .md or .pdf book. You can select its cover image at the same time.');e.target.value='';return}
+  let added=0,coverWarnings=0;
+  const importedIds=new Set();
   for(const file of textFiles){
     try{
-      let text='';
-      if(/\.pdf$/i.test(file.name)){notify(`Reading ${file.name}…`);text=await pdfTextFromFile(file)}
+      let text='', epub=null,pdfCover=null,pdfCoverError=null;
+      if(/\.epub$/i.test(file.name)){
+        notify(`Opening ${file.name}…`);
+        epub=await readEpub(file);
+        text=epub.text;
+      }
+      else if(/\.pdf$/i.test(file.name)){notify(`Reading ${file.name}…`);const pdf=await pdfBookFromFile(file);text=pdf.text;pdfCover=pdf.cover;pdfCoverError=pdf.coverError}
       else{const raw=await file.text();text=/\.(md|markdown)$/i.test(file.name)?markdownToText(raw):raw}
       text=(text||'').trim();
       if(!text){notify(`No readable text was found in ${file.name}. Scanned PDFs need to be text PDFs, or use a .txt or .md file instead.`);continue}
-      const base=bookBase(file.name),coverFile=imageFiles.find(image=>bookBase(image.name)===base)||(textFiles.length===1?imageFiles.find(image=>bookBase(image.name)==='cover'):null);
+      const title=epub?.title||file.name.replace(/\.(txt|md|markdown|pdf|epub)$/i,'').replace(/[-_]/g,' ').trim()||'Untitled book';
+      const base=bookBase(file.name),matchedCover=imageFiles.find(image=>bookBase(image.name)===base),sharedCover=textFiles.length===1?imageFiles.find(image=>bookBase(image.name)==='cover'):null,coverFile=matchedCover||sharedCover||epub?.cover||pdfCover;
       let coverImage=null;
-      if(coverFile){try{coverImage=await coverImageFromFile(coverFile)}catch{notify(`Could not load the cover for ${file.name}. The book was still added.`)}}
-      const title=file.name.replace(/\.(txt|md|markdown|pdf)$/i,'').replace(/[-_]/g,' ').trim()||'Untitled book';
-      state.books.unshift({id:'import-'+Date.now()+Math.random().toString(16).slice(2,6),isUserBook:true,title,author:'Your collection',genre:'Imported book',tone:'Your own words',color:['#00E5FF','#1A5CFF','#050507'],description:'A book you brought to your reading room.',chapters:1,progress:0,text,...(coverImage?{cover:coverImage}:{})});
+      if(coverFile){try{coverImage=await askForImportedCover(title,coverFile)}catch{coverWarnings++}}
+      else if(pdfCoverError)coverWarnings++;
+      state.books.unshift({id:'import-'+Date.now()+Math.random().toString(16).slice(2,6),isUserBook:true,title,author:epub?.author||'Your collection',genre:'Imported book',tone:'Your own words',color:['#00E5FF','#1A5CFF','#050507'],description:'A book you brought to your reading room.',chapters:epub?.chapters||1,progress:0,text,...(coverImage?{cover:coverImage}:{})});
+      importedIds.add(state.books[0].id);
       added++;
-    }catch(error){notify(error&&error.message?`Could not read ${file.name}: ${error.message}`:`Could not read ${file.name}. Please try a .txt, .md or text-based .pdf file.`)}
+    }catch(error){notify(error&&error.message?`Could not read ${file.name}: ${error.message}`:`Could not read ${file.name}. Please try a .epub, .txt, .md or text-based .pdf file.`)}
   }
-  try{save()}catch{}
+  if(added && save()===false){
+    state.books=state.books.filter(book=>!importedIds.has(book.id));
+    e.target.value='';
+    return;
+  }
   e.target.value='';
   location.hash='books';
   render();
-  if(added){notify(`${added===1?'Your book is':'Your books are'} ready on the Your Books shelf.`);if(window.readerMotion&&typeof window.readerMotion.importSucceeded==='function')window.readerMotion.importSucceeded(added)}
+  if(added){notify(coverWarnings?`${added===1?'Your book was':'Your books were'} imported. ${coverWarnings} cover${coverWarnings===1?'':'s'} could not be read, so EchoReader colors were kept.`:`${added===1?'Your book is':'Your books are'} ready on the Your Books shelf.`);if(window.readerMotion&&typeof window.readerMotion.importSucceeded==='function')window.readerMotion.importSucceeded(added)}
 },true);

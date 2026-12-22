@@ -42,7 +42,7 @@ class Element {
 }
 const body = new Element('body'), view = new Element(), state = { books: [{ id: 'one', title: 'One book' }], favorites: [], savedBookIds: [], readerPositions: { one: 2 }, plans: [{ id: 'plan', bookId: 'one', done: 3 }] };
 let mayEdit = true;
-const calls = { saves: 0, renders: 0, notices: [], reads: 0, listens: 0 };
+const calls = { saves: 0, renders: 0, notices: [], reads: 0, listens: 0, covers: 0 };
 document = {
   body, activeElement: null,
   createElement: tag => new Element(tag),
@@ -55,7 +55,7 @@ vm.runInNewContext(fs.readFileSync(new URL('../web-app/library-actions.js', impo
   window, document, state, currentUser: null, playbackActive: false,
   canEditPersonalLibrary: () => mayEdit, uiIcon: () => '',
   save: () => calls.saves++, render: () => calls.renders++, notify: text => calls.notices.push(text),
-  openReader: () => calls.reads++, toggleSpeech: () => calls.listens++
+  openReader: () => calls.reads++, toggleSpeech: () => calls.listens++, chooseBookCover: () => calls.covers++
 });
 const trigger = new Element('button'); trigger.dataset.libraryBookOptions = 'one';
 function click(target) { listeners.document.click({ target, preventDefault() {}, stopPropagation() {} }); }
@@ -63,7 +63,8 @@ function menu() { return body.children.find(element => element.className === 'li
 function open() { click(trigger); return menu(); }
 function choose(action) { const current = open(); const target = current.children.find(button => button.dataset.libraryBookAction === action); assert.ok(target, action); click(target); }
 let current = open();
-assert.equal(current.children.length, 5, 'Read, Listen, Favorites, Saved and Delete share the book menu');
+assert.equal(current.children.length, 6, 'Read, Listen, Favorites, Saved, Choose cover and Delete share the book menu');
+assert.ok(current.children.find(button => button.dataset.libraryBookAction === 'cover'));
 assert.ok(current.children.find(button => button.dataset.libraryBookAction === 'favorite').textContent.includes('Add to Favorites'));
 assert.ok(current.children.find(button => button.dataset.libraryBookAction === 'save').textContent.includes('Save for later'));
 listeners.document.keydown({ key: 'End', preventDefault() {}, stopPropagation() {} });
@@ -72,6 +73,8 @@ listeners.document.keydown({ key: 'Escape', preventDefault() {}, stopPropagation
 assert.equal(menu(), undefined);
 assert.equal(document.activeElement, trigger);
 
+choose('cover');
+assert.equal(calls.covers, 1, 'Choose cover opens the cover picker for the selected book');
 choose('favorite');
 assert.deepEqual(Array.from(state.favorites), ['one']);
 assert.deepEqual(Array.from(state.savedBookIds), [], 'Favorite does not implicitly save for later');
@@ -104,4 +107,4 @@ assert.deepEqual(Array.from(state.savedBookIds), [], 'Confirmed deletion cleans 
 assert.equal(Object.hasOwn(state.readerPositions, 'one'), false);
 assert.equal(state.plans[0].bookId, '');
 assert.equal(state.plans[0].done, 3);
-console.log('Library collection tests passed: independent Favorite/Saved actions, persistence, toggle labels, keyboard/focus cleanup, read-only guard and confirmed-deletion cleanup.');
+console.log('Library collection tests passed: cover-picker menu action, independent Favorite/Saved actions, persistence, keyboard/focus cleanup, read-only guard and confirmed-deletion cleanup.');

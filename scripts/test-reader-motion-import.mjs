@@ -11,7 +11,7 @@ assert.ok(handler, 'The application file-picker handler exists');
 const helpers = parsed.statements.filter(node => ts.isFunctionDeclaration(node) && ['bookBase', 'markdownToText'].includes(node.name?.text));
 assert.equal(helpers.length, 2, 'Import helpers come from the application source');
 
-async function runImport(files, { motion = true } = {}) {
+async function runImport(files, { motion = true, coverChoice = 'cover' } = {}) {
   const calls = [];
   const filePicker = {
     files, value: files.length ? 'selected-files' : '',
@@ -25,13 +25,18 @@ async function runImport(files, { motion = true } = {}) {
     notify(message) { calls.push({ type: 'notice', message }); },
     save() { calls.push({ type: 'save' }); },
     render() { calls.push({ type: 'render' }); },
-    async pdfTextFromFile(file) {
+    async pdfBookFromFile(file) {
       if (file.pdfError) throw new Error(file.pdfError);
-      return file.pdfText || '';
+      return { text: file.pdfText || '', cover: file.pdfCover || null, coverError: file.coverRenderError ? new Error(file.coverRenderError) : null };
     },
-    async coverImageFromFile(file) {
+    async readEpub(file) {
+      if (file.epubError) throw new Error(file.epubError);
+      return file.epubResult || { text: file.epubText || '', cover: file.epubCover || null };
+    },
+    async askForImportedCover(title, file) {
+      calls.push({ type: 'cover-choice', title, file });
       if (file.coverError) throw new Error('Cover could not be decoded');
-      return 'data:image/jpeg;base64,test';
+      return coverChoice === 'colors' ? null : 'data:image/jpeg;base64,selected';
     },
   };
   context.window = context;
@@ -91,10 +96,32 @@ const failedCover = await runImport([
   { name: 'cover-test.jpg', type: 'image/jpeg', coverError: true },
 ]);
 assertSuccess(failedCover, 1);
-assert.ok(failedCover.calls.some(call => call.type === 'notice' && call.message.includes('book was still added')));
+assert.ok(failedCover.calls.some(call => call.type === 'notice' && call.message.includes('EchoReader colors were kept')));
+
+const pdfCover = { name: 'first-page-render' };
+const pdfImport = await runImport([{ name: 'illustrated.pdf', type: 'application/pdf', pdfText: 'Readable PDF text.', pdfCover }]);
+assertSuccess(pdfImport, 1);
+assert.equal(pdfImport.calls.find(call => call.type === 'cover-choice').file, pdfCover, 'PDF page one is offered as the cover');
+assert.equal(pdfImport.context.state.books[0].cover, 'data:image/jpeg;base64,selected');
+
+const epubCover = { name: 'embedded-epub-cover' };
+const epubImport = await runImport([{ name: 'illustrated.epub', epubResult: { title: 'EPUB Story', author: 'A Reader', text: 'Readable EPUB text.', cover: epubCover } }]);
+assertSuccess(epubImport, 1);
+assert.equal(epubImport.calls.find(call => call.type === 'cover-choice').file, epubCover, 'The embedded EPUB cover is offered');
+assert.equal(epubImport.context.state.books[0].title, 'EPUB Story');
+
+const colorChoice = await runImport([{ name: 'colors.pdf', type: 'application/pdf', pdfText: 'Readable PDF text.', pdfCover }], { coverChoice: 'colors' });
+assertSuccess(colorChoice, 1);
+assert.equal(colorChoice.context.state.books[0].cover, undefined, 'Choosing EchoReader colors keeps the generated cover design');
+assert.deepEqual(Array.from(colorChoice.context.state.books[0].color), ['#00E5FF', '#1A5CFF', '#050507']);
+
+const noCover = await runImport([textFile('plain.txt', 'A book with no cover artwork.')]);
+assertSuccess(noCover, 1);
+assert.equal(noCover.calls.some(call => call.type === 'cover-choice'), false, 'Books without detected artwork keep the default without an unnecessary prompt');
+assert.equal(noCover.context.state.books[0].cover, undefined);
 
 const noMotionModule = await runImport([textFile('fallback.txt', 'Readable without the optional motion module.')], { motion: false });
 assert.equal(noMotionModule.context.state.books.length, 2, 'Import still works when the motion module is unavailable');
 assert.equal(successes(noMotionModule).length, 0);
 
-console.log('Import-motion tests passed: cancel, unsupported/empty files, failed PDFs, mixed batches, exact counts, render ordering, cover failure and missing-motion fallback.');
+console.log('Import-motion tests passed: cancel, unsupported/empty files, failed PDFs, EPUB/PDF cover choice, color fallback, mixed batches, exact counts, render ordering, cover failure and missing-motion fallback.');

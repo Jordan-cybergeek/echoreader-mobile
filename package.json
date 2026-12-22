@@ -11,7 +11,6 @@
     "dev:reader": "node scripts/serve-reader-preview.mjs",
     "dev:app": "node scripts/serve-reader-app.mjs",
     "test:google": "node scripts/test-google-auth.mjs",
-    "test:legal": "node scripts/test-auth-legal.mjs",
     "test:reader-router": "node scripts/test-reader-app-router.mjs",
     "package:backend": "node scripts/package-reader-backend.mjs",
     "package:hostinger-root": "node scripts/package-hostinger-root.mjs"

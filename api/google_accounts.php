@@ -113,8 +113,8 @@ function google_account_resolve(PDO $pdo, array $identity, array $config, ?int $
                 throw new GoogleOAuthException('failed');
             }
             $insert = $pdo->prepare(
-                "INSERT INTO users (name,username,email,password_hash,is_admin,is_super_admin,role,account_status,email_verified_at,google_subject,login_count,terms_accepted_at,terms_version,privacy_acknowledged_at,privacy_version) "
-                . "VALUES (?,?,?,?,0,0,'standard_user','active',UTC_TIMESTAMP(),?,0,UTC_TIMESTAMP(),'2026-12-13',UTC_TIMESTAMP(),'2026-12-13')"
+                "INSERT INTO users (name,username,email,password_hash,is_admin,is_super_admin,role,account_status,email_verified_at,google_subject,login_count) "
+                . "VALUES (?,?,?,?,0,0,'standard_user','active',UTC_TIMESTAMP(),?,0)"
             );
             $insert->execute([$name, google_account_username($email), $email, $passwordHash, $subject]);
             $userId = (int)$pdo->lastInsertId();

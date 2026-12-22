@@ -96,3 +96,111 @@
   .reader-ui .book-card .cover { transform: none !important; }
   .reader-ui #player .reader-player-wave > i { transform: scaleY(.35) !important; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .reader-ui .bottom-nav a.active .ui-icon {
+    animation: reader-tab-select 280ms ease-out;
+  }
+  .reader-ui :is(.home-current-book, .home-empty, .profile-hero) {
+    animation: reader-rise 260ms ease-out;
+  }
+  .reader-ui .home-book-cover .cover-rings {
+    animation: reader-echo 550ms cubic-bezier(.2,.75,.3,1) backwards;
+  }
+  .reader-ui .home-progress i {
+    transform-origin: left;
+    animation: reader-progress 420ms ease-out;
+  }
+  .reader-ui :is(.shelf-strip, .library-collection) .library-book-item:nth-child(-n+6) .cover {
+    animation: reader-rise 240ms ease-out backwards;
+    animation-delay: var(--jacket-delay, 0ms);
+  }
+  .reader-ui .library-book-item:nth-child(2) { --jacket-delay: 35ms; }
+  .reader-ui .library-book-item:nth-child(3) { --jacket-delay: 70ms; }
+  .reader-ui .library-book-item:nth-child(4) { --jacket-delay: 105ms; }
+  .reader-ui .library-book-item:nth-child(5) { --jacket-delay: 140ms; }
+  .reader-ui .library-book-item:nth-child(6) { --jacket-delay: 175ms; }
+}
+/* Keep the search field still when Discover rebuilds on each keystroke. */
+@media (prefers-reduced-motion: no-preference) {
+  .reader-ui [data-motion="enter"] :is(.library-discover-controls, .reading-plans-hero) {
+    animation: reader-rise 280ms ease-out backwards;
+  }
+  .reader-ui [data-motion="enter"] :is(.reading-plans-hero-ring, .reading-plans-summary > div) {
+    animation: reader-echo 360ms 90ms cubic-bezier(.2,.75,.3,1) backwards;
+  }
+  .reader-ui [data-motion="enter"] :is(.reading-plans-create, .reading-plans-list),
+  .reader-ui .library-discover[data-motion="enter"] .library-discover-results {
+    animation: reader-rise 280ms 110ms ease-out backwards;
+  }
+  .reader-ui .library-discover[data-motion="filter"] .library-discover-mood.is-active {
+    animation: reader-tab-select 260ms ease-out;
+  }
+  .reader-ui .library-discover[data-motion="filter"] .library-discover-results,
+  .reader-ui .reading-plans-create[open] form {
+    animation: reader-rise 210ms ease-out backwards;
+  }
+  .reader-ui .library-discover[data-motion="enter"] .library-discover-book:nth-child(-n+4) {
+    animation: reader-rise 250ms 130ms ease-out backwards;
+  }
+  .reader-ui .library-discover-book:nth-child(2) { animation-delay: 170ms; }
+  .reader-ui .library-discover-book:nth-child(3) { animation-delay: 210ms; }
+  .reader-ui .library-discover-book:nth-child(4) { animation-delay: 250ms; }
+  .reader-ui .reading-plans-progress i {
+    transform-origin: left;
+    animation: reader-progress 440ms ease-out backwards;
+  }
+}
+@keyframes reader-rise {
+  from { opacity: .25; translate: 0 10px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes reader-echo {
+  from { opacity: 0; scale: .65; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes reader-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes reader-tab-select {
+  0% { scale: .9; }
+  50% { scale: 1.12; translate: 0 -2px; }
+  100% { scale: 1; translate: 0 0; }
+}
+
+/* The visual follows the narration above the seek control. */
+.reader-ui .narration-visual {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  margin: 4px 0 0;
+}
+.reader-ui .narration-visual > i {
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 3px;
+  background: var(--reader-accent);
+  box-shadow: 0 0 6px rgba(var(--reader-accent-rgb), .45);
+}
+.reader-ui[data-player-style="bars"] .narration-visual { align-items: end; gap: 2px; }
+.reader-ui[data-player-style="bars"] .narration-visual > i:nth-child(even) { display: none; }
+.reader-ui[data-player-style="bars"] .narration-visual > i { border-radius: 2px 2px 0 0; }
+.reader-ui #player .reader-player-wave { display: none; }
+.reader-ui #player:not([data-motion-playing="true"]) .narration-visual { opacity: .82; }
+@media (prefers-reduced-motion: no-preference) {
+  .reader-ui #player[data-motion-playing="true"] .narration-visual > i {
+    animation-name: echo-level;
+    animation-duration: var(--beat);
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+  }
+  .reader-ui[data-player-style="bars"] .narration-visual > i { transform-origin: center bottom; }
+}
+@keyframes echo-level {
+  0%, 100% { transform: scaleY(.42); }
+  24% { transform: scaleY(1); }
+  54% { transform: scaleY(.28); }
+  75% { transform: scaleY(.76); }
+}

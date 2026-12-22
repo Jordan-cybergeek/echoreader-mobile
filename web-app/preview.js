@@ -93,6 +93,7 @@
       sessionStorage.setItem(PREVIEW_KEY, JSON.stringify(state));
     } catch (ignore) {
       notify('This preview could not save more changes in this tab.');
+      return false;
     }
   };
   requestJSON = async function unavailablePreviewAccountService() {

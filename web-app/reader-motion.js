@@ -86,7 +86,20 @@
     var generation = typeof playbackGeneration === 'number' ? playbackGeneration : 0;
     element.dataset.motionPlaying = String(Boolean(active && visibleDocument() && speaking && speaking.active && speaking.bookId === currentBook && speaking.generation === generation));
   }
+  // Seed once. CSS handles motion between irregular speech events.
   function addWave(element) {
+    var visual = element.querySelector('.narration-visual');
+    if (visual && !visual.children.length) {
+      visual.innerHTML = '<i></i>'.repeat(96);
+      Array.from(visual.children).forEach(function (bar, i) {
+        var strength = Math.abs(Math.sin(i * .17) * Math.cos(i * .063));
+        bar.style.height = (18 + 82 * strength * (.52 + .48 * Math.abs(Math.sin(i * 2.3)))) + '%';
+        bar.style.setProperty('--beat', (540 + i * 83 % 420) + 'ms');
+        bar.style.animationDelay = -(i * 127 % 830) + 'ms';
+        bar.style.setProperty('--wave-x', (100 * i / (visual.children.length - 1)) + '%');
+      });
+
+    }
     var label = element.querySelector('.player-eyebrow');
     if (!label || label.querySelector('.reader-player-wave')) return;
     var wave = document.createElement('span');
@@ -108,7 +121,7 @@
     record.bookId = bookId;
     addWave(element);
     waveActivity(element);
-    if (entering) record.effect = effect(element, [{ opacity: 0 }, { opacity: 1 }], 180, function () { if (record.version === version) record.effect = null; });
+    if (entering) record.effect = effect(element, [{ opacity: 0 }, { opacity: 1 }], 240, function () { if (record.version === version) record.effect = null; });
   }
   function hidePlayer(element) {
     if (!element) return;
