@@ -21,11 +21,13 @@
   ];
 
   var activeAudio = null;
+  var pendingSpeech = null;
   var keepAlive = null;
   var fallbackGeneration = -1;
   var cloudOffline = false;
 
   function cloudVoice() {
+    if (!canUseGoogleVoice()) return '';
     try {
       if (typeof state !== 'undefined' && state && typeof state.voice === 'string' && state.voice.indexOf(CLOUD_PREFIX) === 0) {
         return state.voice.slice(CLOUD_PREFIX.length);
@@ -35,6 +37,7 @@
   }
 
   function stopAudio() {
+    if (pendingSpeech) { pendingSpeech.abort(); pendingSpeech = null; }
     if (keepAlive) {
       clearInterval(keepAlive);
       keepAlive = null;
@@ -96,7 +99,7 @@
     if (playbackGeneration !== gen) return;
     stopAudio();
     var code = error && error.code ? String(error.code) : '';
-    if (code === 'setup' || code === 'disabled' || code === 'budget') cloudOffline = true;
+    if (code === 'premium_required' || code === 'setup' || code === 'disabled' || code === 'budget') cloudOffline = true;
     if (fallbackGeneration !== gen) {
       fallbackGeneration = gen;
       if (typeof notify === 'function') notify('Using your device voice for this part.');
@@ -108,7 +111,12 @@
 
   function speakChunk(index, chunk, voice, gen) {
     var payload = { text: chunk, voice: voice, rate: Number(state.speed) || 1 };
+    var request = new AbortController();
+    pendingSpeech = request;
+    voiceLastEvent = Date.now();
+    var timeout = setTimeout(function () { request.abort(); }, 10000);
     fetch('/api/ai.php?action=tts', {
+      signal: request.signal,
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
@@ -124,6 +132,8 @@
       });
     }).then(function (data) {
       if (playbackGeneration !== gen) return;
+      if (pendingSpeech !== request) return;
+      pendingSpeech = null;
       var audio;
       try {
         audio = new Audio('data:audio/mpeg;base64,' + data.audio);
@@ -157,16 +167,15 @@
       var played = audio.play();
       if (played && typeof played.catch === 'function') {
         played.catch(function (error) {
-          var reason = String((error && error.name) || '');
-          // A blocked autoplay is not a reason to leave the natural voice.
-          if (reason === 'NotAllowedError') {
-            failToDevice(gen, index, new Error('autoplay'));
-          }
+          if (activeAudio === audio) failToDevice(gen, index, error);
         });
       }
     }).catch(function (error) {
+      if (pendingSpeech !== request) return;
+      pendingSpeech = null;
+      if (request.signal.aborted) cloudOffline = true;
       failToDevice(gen, index, error);
-    });
+    }).finally(function () { clearTimeout(timeout); });
   }
 
   if (originalSpeak) {
@@ -194,14 +203,16 @@
   var originalVoiceOptions = typeof window.voiceOptions === 'function' ? window.voiceOptions : null;
   if (originalVoiceOptions) {
     window.voiceOptions = function () {
-      var html = originalVoiceOptions();
+      var html = '<optgroup label="Device voices">' + originalVoiceOptions() + '</optgroup>';
+      if (!canUseGoogleVoice()) return html;
       var chosen = cloudVoice();
       var options = VOICES.map(function (entry) {
         return '<option value="' + CLOUD_PREFIX + entry[0] + '">Echo Voice · ' + entry[1] + '</option>';
       }).join('');
-      if (!chosen) return options + html;
+      options = '<optgroup label="Google narration (Plus and Pro Plus)">' + options + '</optgroup>';
+      if (!chosen) return html + options;
       var marked = options.replace('value="' + CLOUD_PREFIX + chosen + '"', 'value="' + CLOUD_PREFIX + chosen + '" selected');
-      return marked + html.replace(/ selected/g, '');
+      return html.replace(/ selected/g, '') + marked;
     };
   }
 
@@ -209,7 +220,7 @@
     var target = event.target;
     if (!target || (target.id !== 'voice-setting' && target.id !== 'reader-voice')) return;
     var value = String(target.value || '');
-    if (value.indexOf(CLOUD_PREFIX) !== 0) return;
+    if (!canUseGoogleVoice() || value.indexOf(CLOUD_PREFIX) !== 0) return;
     fallbackGeneration = -1;
     cloudOffline = false;
     var match = VOICES.find(function (entry) { return CLOUD_PREFIX + entry[0] === value; });

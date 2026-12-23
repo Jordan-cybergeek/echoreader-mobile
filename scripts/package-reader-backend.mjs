@@ -29,7 +29,7 @@ const apiFiles = [
   'ai.php',
   'auth.php',
   'bootstrap.php',
-  'data.php',
+  'data.php', 'unsplash.php',
   'google_accounts.php',
   'google_auth.php',
   'google_oauth.php',

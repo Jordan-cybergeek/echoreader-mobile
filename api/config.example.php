@@ -2,6 +2,8 @@
 // Safe example only. Copy to ../.private/config.php and edit that untracked file.
 // Never upload this example as an account endpoint or put secrets in web-app/.
 return [
+    // Optional Unsplash Access Key. Set only in private server configuration.
+    'unsplash_access_key' => '',
     'host' => '127.0.0.1',
     'name' => 'echoreader',
     'user' => 'echoreader',

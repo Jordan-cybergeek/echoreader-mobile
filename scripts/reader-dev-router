@@ -38,7 +38,7 @@ foreach ($segments as $segment) {
 if (str_starts_with($path, '/api/')) {
     $publicApi = [
         'account_admin.php', 'activity.php', 'admin_features.php', 'admin.php',
-        'ai.php', 'auth.php', 'contact.php', 'data.php', 'google_auth.php',
+        'ai.php', 'auth.php', 'contact.php', 'data.php', 'unsplash.php', 'google_auth.php',
         'messages.php', 'notifications.php', 'recovery.php',
     ];
     $name = substr($path, strlen('/api/'));

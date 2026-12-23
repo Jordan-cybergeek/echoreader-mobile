@@ -61,6 +61,7 @@
     if (!active) return;
     active.host.remove();
     active.highlight.remove();
+    document.body.classList.remove('reader-tour-book-step');
     active = null;
   }
   function finish() {
@@ -81,9 +82,10 @@
   function positionGuide(scrollTarget) {
     if (!active || !appIsReady()) return;
     var reading = readerIsOpen();
+    var step = steps[active.index];
+    document.body.classList.toggle('reader-tour-book-step', !reading && !active.awaitingRouteRender && active.index === 2 && typeof route === 'function' && route() === step.route);
     active.host.hidden = reading || active.awaitingRouteRender;
     if (reading || active.awaitingRouteRender) { active.highlight.hidden = true; return; }
-    var step = steps[active.index];
     var target = visibleTarget(step.target) || visibleTarget(step.fallback);
     if (target && scrollTarget) target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
     var rect = target && target.getBoundingClientRect();

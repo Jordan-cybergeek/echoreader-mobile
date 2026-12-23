@@ -14,7 +14,7 @@ function readerThemeState(saved){
  const choice=saved&&saved.readerAccent;
  return {readerAccent:saved&&saved.readerThemeVersion===3&&['original','purple','blue'].includes(choice)?choice:'original',readerThemeVersion:3};
 }
-function loadState(){let v={};try{v=JSON.parse(localStorage.getItem(KEY))||{}}catch{}return {books:Array.isArray(v.books)?v.books:[],plans:Array.isArray(v.plans)?v.plans:plansSeed,favorites:Array.isArray(v.favorites)?v.favorites:[],savedBookIds:Array.isArray(v.savedBookIds)?v.savedBookIds:[],player:v.player||null,playerPosition:Number(v.playerPosition)||0,playerDuration:Number(v.playerDuration)||0,playerCharacter:Number.isFinite(v.playerCharacter)?v.playerCharacter:null,followNarration:v.followNarration!==false,...readerThemeState(v),tutorialDismissed:v.tutorialDismissed===true,avatar:v.avatar||null,sessions:Number(v.sessions)||0,name:v.name||'Reader',minutes:Number(v.minutes)||0,nativeReadingClock:v.nativeReadingClock&&typeof v.nativeReadingClock==='object'?v.nativeReadingClock:null,speed:Number(v.speed)||1,theme:v.theme||'dark',voice:v.voice||'',readerPositions:v.readerPositions&&typeof v.readerPositions==='object'?v.readerPositions:{},starterBooksVersion:Number(v.starterBooksVersion)||0,deletedStarterBookIds:Array.isArray(v.deletedStarterBookIds)?v.deletedStarterBookIds:[],readerNotifications:Array.isArray(v.readerNotifications)?v.readerNotifications:[],pageSound:v.pageSound!==false,importSound:v.importSound!==false,notificationSound:v.notificationSound!==false}}
+function loadState(){let v={};try{v=JSON.parse(localStorage.getItem(KEY))||{}}catch{}return {books:Array.isArray(v.books)?v.books:[],plans:Array.isArray(v.plans)?v.plans:plansSeed,favorites:Array.isArray(v.favorites)?v.favorites:[],savedBookIds:Array.isArray(v.savedBookIds)?v.savedBookIds:[],player:v.player||null,playerPosition:Number(v.playerPosition)||0,playerDuration:Number(v.playerDuration)||0,playerCharacter:Number.isFinite(v.playerCharacter)?v.playerCharacter:null,followNarration:v.followNarration!==false,...readerThemeState(v),tutorialDismissed:v.tutorialDismissed===true,avatar:v.avatar||null,sessions:Number(v.sessions)||0,name:v.name||'Reader',minutes:Number(v.minutes)||0,nativeReadingClock:v.nativeReadingClock&&typeof v.nativeReadingClock==='object'?v.nativeReadingClock:null,speed:Number(v.speed)||1,theme:v.theme||'dark',voice:v.voice||'',experimentalVoiceOptIn:v.experimentalVoiceOptIn===true,readerPositions:v.readerPositions&&typeof v.readerPositions==='object'?v.readerPositions:{},starterBooksVersion:Number(v.starterBooksVersion)||0,deletedStarterBookIds:Array.isArray(v.deletedStarterBookIds)?v.deletedStarterBookIds:[],readerNotifications:Array.isArray(v.readerNotifications)?v.readerNotifications:[],pageSound:v.pageSound!==false,importSound:v.importSound!==false,notificationSound:v.notificationSound!==false}}
 function save(){try{if(currentUser){if(!userCan('platform.sync')){notify('This account is in read-only mode.');return false}localStorage.setItem(`${KEY}:user-${currentUser.id}`,JSON.stringify(state));queueCloudSave()}else localStorage.setItem(KEY,JSON.stringify(state))}catch{notify('Storage is full. Try importing a smaller text file.');return false}}
 function userCan(permission){return Array.isArray(currentUser?.permissions)&&currentUser.permissions.includes(permission)}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -52,7 +52,7 @@ function updateLocalClock(){const now=new Date();const el=document.querySelector
 function renderAvatar(){const el=document.querySelector('.avatar');if(!el)return;const initial=esc(state.name.trim()[0]?.toUpperCase()||'E');el.innerHTML=state.avatar?`<img src="${esc(state.avatar)}" alt="">`:initial;el.setAttribute('aria-label','Your profile');el.title='Your profile'}
 function avatarFromFile(file){return new Promise((resolve,reject)=>{const img=new Image();const url=URL.createObjectURL(file);img.onload=()=>{try{const size=512;const side=Math.min(img.naturalWidth,img.naturalHeight);const sx=(img.naturalWidth-side)/2;const sy=(img.naturalHeight-side)/2;const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;canvas.getContext('2d').drawImage(img,sx,sy,side,side,0,0,size,size);resolve(canvas.toDataURL('image/jpeg',0.84))}catch(error){reject(error)}finally{URL.revokeObjectURL(url)}};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Could not read image'))};img.src=url})}
 let nativeBookToken='';
-function nativeBookAvailable(){try{return !!(window.EchoApp&&typeof window.EchoApp.ttsPlayBook==='function'&&typeof window.EchoApp.ttsBookAvailable==='function'&&window.EchoApp.ttsBookAvailable()&&!String(state.voice||'').startsWith('cloud:'))}catch{return false}}
+function nativeBookAvailable(){try{return !!(!window.echoKokoro?.selected()&&window.EchoApp&&typeof window.EchoApp.ttsPlayBook==='function'&&typeof window.EchoApp.ttsBookAvailable==='function'&&window.EchoApp.ttsBookAvailable()&&!String(state.voice||'').startsWith('cloud:'))}catch{return false}}
 function nativeBookCurrent(){return typeof nativeBookToken==='string'&&(nativeBookToken===`book:${playbackGeneration}`||nativeBookToken.startsWith(`book:${playbackGeneration}:`))&&nativeBookAvailable()}
 function nativeVoice(){try{return !!(window.EchoApp&&typeof window.EchoApp.ttsSpeak==='function'&&(!window.EchoApp.ttsAvailable||window.EchoApp.ttsAvailable()))}catch{return false}}
 function deviceSpeechSynthesis(){return nativeVoice()?null:window.speechSynthesis}
@@ -127,15 +127,17 @@ function voiceScore(v){const n=(v.name||'').toLowerCase();const lang=v.lang||'';
 function availableVoices(){loadVoices();const list=voiceList.slice();list.sort((a,b)=>voiceScore(b)-voiceScore(a)||(a.name||'').localeCompare(b.name||''));return list}
 function voiceFor(){loadVoices();if(state.voice){const picked=voiceList.find(v=>v.voiceURI===state.voice)||voiceList.find(v=>v.name===state.voice);if(picked)return picked}const english=voiceList.filter(v=>/^en/i.test(v.lang||''));const pool=english.length?english:voiceList;if(!pool.length)return null;return pool.slice().sort((a,b)=>voiceScore(b)-voiceScore(a))[0]||null}
 function currentVoiceName(){const v=voiceFor();return v?v.name:'device voice'}
-function speechChunks(text){
+function speechChunks(text,kokoro=false){
  const source=String(text||'');const chunks=[];let start=0;
  while(start<source.length){
-  let end=Math.min(source.length,start+260);
+  const limit=kokoro ? (start===0 ? 64 : 180) : 260;
+  const minimum=kokoro ? 32 : 80;
+  let end=Math.min(source.length,start+limit);
   if(end<source.length){
    const segment=source.slice(start,end);let cut=-1;let match;
    const boundaries=/[.!?…]["'”’)]?\s+|\n+/gu;
-   while((match=boundaries.exec(segment)))if(match.index+match[0].length>=80)cut=match.index+match[0].length;
-   if(cut<0){const whitespace=Math.max(segment.lastIndexOf(' '),segment.lastIndexOf('\n'));if(whitespace>=80)cut=whitespace+1}
+   while((match=boundaries.exec(segment)))if(match.index+match[0].length>=minimum)cut=match.index+match[0].length;
+   if(cut<0){const whitespace=Math.max(segment.lastIndexOf(' '),segment.lastIndexOf('\n'));if(whitespace>=minimum)cut=whitespace+1}
    if(cut>0)end=start+cut;
    const a=source.charCodeAt(end-1),b=source.charCodeAt(end);if(a>=0xD800&&a<=0xDBFF&&b>=0xDC00&&b<=0xDFFF)end--;
   }
@@ -143,6 +145,14 @@ function speechChunks(text){
  }
  return chunks;
 }
+function canUseGoogleVoice(){
+  return currentUser?.id != null && (currentUser.echo_plus === true || currentUser.echo_pro_plus === true);
+}
+function normalizeReadingVoice(){
+  if(String(state.voice || '').startsWith('cloud:') && !canUseGoogleVoice()) state.voice='';
+  if(String(state.voice || '').startsWith('kokoro:') && !state.experimentalVoiceOptIn) state.voice='';
+}
+normalizeReadingVoice();
 function voiceOptions(){const voices=availableVoices();if(!voices.length)return '<option value="">Device default voice</option>';const chosen=voiceFor();const rest=voices.filter(v=>!chosen||v.voiceURI!==chosen.voiceURI);return (chosen?[chosen]:[]).concat(rest).slice(0,80).map(v=>`<option value="${esc(v.voiceURI)}" ${chosen&&v.voiceURI===chosen.voiceURI?'selected':''}>${esc(v.name)}${v.lang?' · '+esc(v.lang):''}</option>`).join('')}
 function stopVoiceWatchdog(){if(voiceWatchdog){clearInterval(voiceWatchdog);voiceWatchdog=null}}
 function startVoiceWatchdog(){if(voiceWatchdog)return;voiceWatchdog=setInterval(()=>{if(!playbackActive||playbackPaused)return;const synth=deviceSpeechSynthesis();if(synth){if(synth.paused){try{synth.resume()}catch{}}if(synth.speaking||synth.pending){voiceLastEvent=Date.now();return}}const limit=synth?12000:45000;if(Date.now()-voiceLastEvent>limit){if(voiceIndex<voiceQueue.length-1)speakVoiceAt(voiceIndex+1);else finishPlayback()}},3000)}
@@ -156,7 +166,7 @@ voiceUtterance=u;utterance=u;try{synth.speak(u)}catch{voiceErrors++;if(voiceErro
 function playbackText(b){return String(b.text||`${b.title} by ${b.author}. ${b.description}`).replace(/\r\n?/g,'\n').trim()}
 function estimateDuration(text){return Math.max(1,text.trim().split(/\s+/).filter(Boolean).length/(2.5*state.speed))}
 function formatTime(seconds){const n=Math.max(0,Math.floor(Number(seconds)||0));return `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`}
-function currentPlayerPosition(){if(playbackActive&&playbackStartedAt){const estimate=state.playerDuration||0;return Math.min(estimate,playbackBase+(Date.now()-playbackStartedAt)/1000)}return Math.max(0,Math.min(state.playerDuration||0,state.playerPosition||0))}
+function currentPlayerPosition(){if(window.echoKokoro?.selected())return state.playerPosition||0;if(playbackActive&&playbackStartedAt){const estimate=state.playerDuration||0;return Math.min(estimate,playbackBase+(Date.now()-playbackStartedAt)/1000)}return Math.max(0,Math.min(state.playerDuration||0,state.playerPosition||0))}
 function updatePlayerTimeline(preview){
  const waveform=document.querySelector('[data-player-waveform]');
  if(!waveform)return;
@@ -208,31 +218,41 @@ function beginNarrationChunk(index,source='device'){
 function playFromCharacter(id,offset){return playFromPosition(id,0,Math.max(0,Math.floor(Number(offset)||0)))}
 function playFromPosition(id,position,exactOffset,quiet=false){
  const b=state.books.find(x=>x.id===id);if(!b)return;
- if((!window.speechSynthesis||typeof SpeechSynthesisUtterance!=='function')&&!nativeVoice()){notify('Read aloud is not available on this device.');return}
+ if(window.echoKokoro && !echoKokoro.allow())return;
+ if(!window.echoKokoro?.selected()&&(!window.speechSynthesis||typeof SpeechSynthesisUtterance!=='function')&&!nativeVoice()){notify('Read aloud is not available on this device.');return}
  const text=playbackText(b)||'';if(!text.trim()){notify('This book has no text to read aloud yet.');return}
  const duration=estimateDuration(text);const target=Math.max(0,Math.min(duration,Number(position)||0));
  const exact=Number.isFinite(exactOffset);let offset=exact?Math.max(0,Math.min(text.length,Math.floor(exactOffset))):Math.floor(((target>=duration?0:target)/duration)*text.length);
  if(!exact&&offset>0&&/\S/u.test(text[offset-1]||''))while(offset<text.length&&/\S/u.test(text[offset]))offset++;
  if(!text.slice(offset).trim()){if(exact)return;offset=0}
- const chunks=speechChunks(text.slice(offset));if(!chunks.length)return;
+ const chunks=speechChunks(text.slice(offset),Boolean(window.echoKokoro?.selected()));if(!chunks.length)return;
  // Invalidate old boundary/audio callbacks before cancellation can fire their events.
- ++playbackGeneration;try{window.echoCloudPlayback?.stop()}catch{}try{if(window.speechSynthesis)window.speechSynthesis.cancel()}catch{}
+ ++playbackGeneration;try{window.echoKokoro?.stop();window.echoCloudPlayback?.stop()}catch{}try{if(window.speechSynthesis)window.speechSynthesis.cancel()}catch{}
  nativeVoiceStop();stopPlaybackTimer();stopVoiceWatchdog();narrationTiming=null;
  state.player=id;state.playerDuration=duration;state.playerPosition=offset/Math.max(1,text.length)*duration;state.playerCharacter=offset;
  voiceQueue=chunks;voiceStarts=[];let acc=offset;for(const chunk of chunks){voiceStarts.push(acc);acc+=chunk.length}
  voiceIndex=0;voiceTotalChars=Math.max(1,text.length);voiceErrors=0;voicePicked=voiceFor();voiceLastEvent=Date.now();playbackOffset=offset;playbackBase=state.playerPosition;playbackStartedAt=Date.now();
  playbackActive=true;playbackPaused=false;publishNarrationPosition(offset,'seek');
- if(nativeBookAvailable()){
+ if(window.echoKokoro?.selected()){echoKokoro.begin()}else if(nativeBookAvailable()){
   nativeBookToken=`book:${playbackGeneration}:${Date.now().toString(36)}:${Math.random().toString(36).slice(2,10)||'0'}`;
   try{window.EchoApp.ttsPlayBook(JSON.stringify({bookId:b.id,title:b.title,author:b.author,text,offset,rate:state.speed,duration,voiceURI:voicePicked?.voiceURI||'',cover:typeof b.cover==='string'&&b.cover.startsWith('data:image/')?b.cover:'',token:nativeBookToken}))}catch{nativeBookToken='';voiceStalled();return}
  }else{speakVoiceAt(0);startVoiceWatchdog()}
  runPlaybackTimer();save();renderPlayer();
- if(!quiet)notify(`Reading aloud with ${voicePicked?voicePicked.name:'your device voice'}.`);
+ if(!quiet&&!window.echoKokoro?.selected()&&!String(state.voice).startsWith('cloud:'))notify(`Reading aloud with ${voicePicked?voicePicked.name:'your device voice'}.`);
 }
 function finishPlayback(){const book=state.books.find(x=>x.id===state.player);if(book)publishNarrationPosition(playbackText(book).length,'end');narrationTiming=null;playbackGeneration++;stopPlaybackTimer();stopVoiceWatchdog();voiceQueue=[];voiceIndex=0;playbackActive=false;playbackPaused=false;state.playerPosition=state.playerDuration;save();renderPlayer()}
-function pausePlayback(){state.playerPosition=currentPlayerPosition();try{window.echoCloudPlayback?.pause()}catch{}try{if(window.speechSynthesis)window.speechSynthesis.pause()}catch{}if(nativeBookCurrent()){try{window.EchoApp.ttsPauseBook()}catch{nativeVoiceStop()}}else nativeVoiceStop();playbackActive=false;playbackPaused=true;stopPlaybackTimer();save();renderPlayer()}
-function toggleSpeech(id){const b=state.books.find(x=>x.id===id);if(!b)return;if(!("speechSynthesis"in window)&&!nativeVoice()){notify("Read aloud is unavailable in this browser.");return}if(state.player===id&&playbackActive){pausePlayback();return}if(state.player===id&&playbackPaused){if(nativeBookCurrent()){try{window.EchoApp.ttsResumeBook();return}catch{}}if(window.echoCloudPlayback&&window.echoCloudPlayback.resume()){runPlaybackTimer();renderPlayer();return}const synth=deviceSpeechSynthesis();if(synth&&synth.paused){try{synth.resume()}catch{}runPlaybackTimer();renderPlayer();return}if(Number.isFinite(state.playerCharacter))playFromCharacter(id,state.playerCharacter);else playFromPosition(id,state.playerPosition);return}if(state.player!==id||(!playbackActive&&!playbackPaused))state.sessions++;const position=state.player===id&&state.playerPosition<state.playerDuration?state.playerPosition:0;trackActivity('listen_started',b.title);playFromPosition(id,position)}
-function seekPlayback(position){const id=state.player;const b=state.books.find(x=>x.id===id);if(!b)return;const wasPlaying=playbackActive;const target=Math.max(0,Math.min(state.playerDuration,Number(position)||0));if(typeof stopUiSound==='function')stopUiSound('page');if(nativeBookCurrent()){publishNarrationPosition(Math.floor(target/Math.max(1,state.playerDuration)*playbackText(b).length),'seek');try{window.EchoApp.ttsSeekBook(target);save();renderPlayer();return}catch{}}if(wasPlaying){playFromPosition(id,target,undefined,true);return}++playbackGeneration;narrationTiming=null;try{window.echoCloudPlayback?.stop()}catch{}try{if(window.speechSynthesis)window.speechSynthesis.cancel()}catch{}nativeVoiceStop();stopPlaybackTimer();playbackActive=false;playbackPaused=false;
+function pausePlayback(){state.playerPosition=currentPlayerPosition();try{window.echoKokoro?.pause();window.echoCloudPlayback?.pause()}catch{}try{if(!window.echoKokoro?.selected()&&window.speechSynthesis)window.speechSynthesis.pause()}catch{}if(nativeBookCurrent()){try{window.EchoApp.ttsPauseBook()}catch{nativeVoiceStop()}}else nativeVoiceStop();playbackActive=false;playbackPaused=true;stopPlaybackTimer();save();renderPlayer()}
+function toggleSpeech(id){const b=state.books.find(x=>x.id===id);if(!b)return;if(!window.echoKokoro?.selected()&&!("speechSynthesis"in window)&&!nativeVoice()){notify("Read aloud is unavailable in this browser.");return}if(state.player===id&&playbackActive){
+ if(window.echoKokoro?.waiting()){
+   ++playbackGeneration;
+   echoKokoro.stop();
+   narrationTiming=null;
+   playbackActive=false;playbackPaused=true;
+   stopPlaybackTimer();stopVoiceWatchdog();save();renderPlayer();
+ }else pausePlayback();
+ return
+}if(state.player===id&&playbackPaused){if(nativeBookCurrent()){try{window.EchoApp.ttsResumeBook();return}catch{}}if(window.echoKokoro?.resume() || (window.echoCloudPlayback&&window.echoCloudPlayback.resume())){runPlaybackTimer();renderPlayer();return}const synth=deviceSpeechSynthesis();if(!window.echoKokoro?.selected()&&synth&&synth.paused){try{synth.resume()}catch{}runPlaybackTimer();renderPlayer();return}if(Number.isFinite(state.playerCharacter))playFromCharacter(id,state.playerCharacter);else playFromPosition(id,state.playerPosition);return}if(state.player!==id||(!playbackActive&&!playbackPaused))state.sessions++;const position=state.player===id&&state.playerPosition<state.playerDuration?state.playerPosition:0;trackActivity('listen_started',b.title);playFromPosition(id,position)}
+function seekPlayback(position){const id=state.player;const b=state.books.find(x=>x.id===id);if(!b)return;const wasPlaying=playbackActive;const target=Math.max(0,Math.min(state.playerDuration,Number(position)||0));if(typeof stopUiSound==='function')stopUiSound('page');if(nativeBookCurrent()){publishNarrationPosition(Math.floor(target/Math.max(1,state.playerDuration)*playbackText(b).length),'seek');try{window.EchoApp.ttsSeekBook(target);save();renderPlayer();return}catch{}}if(wasPlaying){playFromPosition(id,target,undefined,true);return}++playbackGeneration;narrationTiming=null;try{window.echoKokoro?.stop();window.echoCloudPlayback?.stop()}catch{}try{if(window.speechSynthesis)window.speechSynthesis.cancel()}catch{}nativeVoiceStop();stopPlaybackTimer();playbackActive=false;playbackPaused=false;
  publishNarrationPosition(Math.floor(target/Math.max(1,state.playerDuration)*playbackText(b).length),'seek');
  // Keep the exact scrub time alongside the nearest character for resuming.
  state.playerPosition=target;
@@ -241,9 +261,9 @@ function seekPlayback(position){const id=state.player;const b=state.books.find(x
 }
 function shiftPlayback(seconds){seekPlayback(currentPlayerPosition()+Number(seconds))}
 function dateClockTimer(){updateLocalClock();clearInterval(dateClockTimer.timer);dateClockTimer.timer=setInterval(updateLocalClock,10000)}
-function stopPlayback(){playbackGeneration++;narrationTiming=null;try{window.echoCloudPlayback?.stop()}catch{}try{if(window.speechSynthesis)window.speechSynthesis.cancel()}catch{}nativeVoiceStop();stopPlaybackTimer();stopVoiceWatchdog();voiceQueue=[];voiceIndex=0;playbackActive=false;playbackPaused=false;state.player=null;state.playerPosition=0;state.playerDuration=0;state.playerCharacter=null;save();renderPlayer()}
+function stopPlayback(){playbackGeneration++;narrationTiming=null;try{window.echoKokoro?.stop();window.echoCloudPlayback?.stop()}catch{}try{if(window.speechSynthesis)window.speechSynthesis.cancel()}catch{}nativeVoiceStop();stopPlaybackTimer();stopVoiceWatchdog();voiceQueue=[];voiceIndex=0;playbackActive=false;playbackPaused=false;state.player=null;state.playerPosition=0;state.playerDuration=0;state.playerCharacter=null;save();renderPlayer()}
 function homeListenLabel(id) {
- if (state.player === id && playbackActive) return uiIcon('pause',17) + ' Pause';
+ if (state.player === id && playbackActive) return window.echoKokoro?.waiting() ? uiIcon('close',17)+' Cancel' : uiIcon('pause',17) + ' Pause';
  return uiIcon('headphones',17) + (state.player === id && playbackPaused ? ' Resume' : ' Listen');
 }
 function homeClock(now){
@@ -367,7 +387,7 @@ function youPage(){
   <section class="section panel profile-settings">
    <div class="profile-section-heading"><div><span class="eyebrow">MAKE IT YOURS</span><h3>Reading preferences</h3></div><p>Your choices are saved automatically.</p></div>
    <div class="profile-setting-row"><div><strong>Speech speed</strong><span>Set the pace for read-aloud narration.</span></div><label class="profile-setting-control" for="speed-setting"><span class="sr-only">Speech speed</span><select id="speed-setting" aria-label="Speech speed">${[0.75,0.9,1,1.1,1.25,1.5].map(x=>`<option value="${x}" ${state.speed===x?'selected':''}>${x}×</option>`).join('')}</select></label></div>
-   <div class="profile-setting-row"><div><strong>Reading voice</strong><span>Choose the voice your device uses for read aloud.</span></div><label class="profile-setting-control" for="voice-setting"><span class="sr-only">Reading voice</span><select id="voice-setting" aria-label="Reading voice">${voiceOptions()}</select></label></div>
+   <div class="profile-setting-row"><div><strong>Reading voice</strong><span>Device voices start without a model download. Google narration is included with Plus and Pro Plus. Kokoro is experimental and may take longer.</span></div><label class="profile-setting-control" for="voice-setting"><span class="sr-only">Reading voice</span><select id="voice-setting" aria-label="Reading voice">${voiceOptions()}</select></label></div>
   </section>
   <section class="section panel profile-support">
    <div><span class="eyebrow">YOUR LIBRARY</span><h3>Take your books with you</h3><p>Keep a copy of your books and reading plans whenever you need one.</p></div><button class="btn small" data-export>${uiIcon('upload',16)} Export library</button>
@@ -384,12 +404,13 @@ function renderPlayer(){
  const b=state.books.find(x=>x.id===state.player);
  if(!el)return;
  document.body.classList.toggle('has-player',Boolean(b));
- if(!b){if(window.readerMotion&&typeof window.readerMotion.hidePlayer==='function')window.readerMotion.hidePlayer(el);else el.hidden=true;return}
+ if(!b){refreshReaderTransport();if(window.readerMotion&&typeof window.readerMotion.hidePlayer==='function')window.readerMotion.hidePlayer(el);else el.hidden=true;return}
  const duration=Math.max(1,Number(state.playerDuration)||estimateDuration(playbackText(b)));
  const position=Math.max(0,Math.min(duration,Number(currentPlayerPosition())||0));
  const finished=position>=duration&&!playbackActive&&!playbackPaused;
- const status=playbackActive?'Now listening':finished?'Listening complete':playbackPaused?'Paused':'Ready to listen';
- const action=playbackActive?'Pause narration':finished?'Replay narration':position>0?'Resume narration':'Play narration';
+ const status=window.echoKokoro?.waiting()?'Preparing voice':playbackActive?'Now listening':finished?'Listening complete':playbackPaused?'Paused':'Ready to listen';
+ const preparing=window.echoKokoro?.waiting();
+ const action=preparing?'Cancel narration':playbackActive?'Pause narration':finished?'Replay narration':position>0?'Resume narration':'Play narration';
  const icon=(name,size=20)=>typeof uiIcon==='function'?uiIcon(name,size):'';
  el.hidden=false;
  el.dataset.playbackState=playbackActive?'playing':playbackPaused?'paused':'ready';
@@ -400,7 +421,7 @@ function renderPlayer(){
    <div class="player-info">
     <span class="player-eyebrow"><i aria-hidden="true"></i>${status}</span>
     <button type="button" class="player-book" data-read="${esc(b.id)}" title="${esc(b.title)}">${esc(b.title)}</button>
-    <span class="player-author">${esc(b.author)}</span>
+    <span class="player-author">${esc(window.echoKokoro?.selected()?echoKokoro.label():b.author)}</span>
    </div>
    <button type="button" class="player-close" data-stop aria-label="Stop narration and close player" title="Stop and close">${icon('close',18)}</button>
   </div>
@@ -413,7 +434,7 @@ function renderPlayer(){
    <div class="player-controls">
     <div class="player-buttons" role="group" aria-label="Narration controls">
      <button type="button" class="player-skip" data-seek-step="-10" aria-label="Back 10 seconds" title="Back 10 seconds">${icon('skipBack',20)}<small>10</small></button>
-     <button type="button" class="player-play" data-listen="${esc(b.id)}" aria-label="${action}" title="${action}">${icon(playbackActive?'pause':'play',22)}</button>
+     <button type="button" class="player-play" data-listen="${esc(b.id)}" aria-label="${action}" title="${action}">${icon(preparing?'close':playbackActive?'pause':'play',22)}</button>
      <button type="button" class="player-skip" data-seek-step="10" aria-label="Forward 10 seconds" title="Forward 10 seconds">${icon('skipForward',20)}<small>10</small></button>
     </div>
     <button type="button" class="player-open" data-read="${esc(b.id)}" aria-label="Open book reader">${icon('arrowRight',18)}</button>
@@ -426,11 +447,13 @@ function renderPlayer(){
 function refreshReaderTransport(){
  const button=document.querySelector('#reader-content [data-listen]');if(!button)return;
  const same=state.player===button.dataset.listen;const playing=same&&playbackActive;
- const label=playing?'Pause':same&&state.playerPosition>0?'Resume':'Listen';
- button.innerHTML=uiIcon(playing?'pause':'play',16)+' '+label;
+ const preparing=playing && window.echoKokoro?.waiting();
+ const label=preparing?'Cancel':playing?'Pause':same&&(playbackPaused||state.playerPosition>0)?'Resume':'Listen';
+ button.innerHTML=uiIcon(preparing?'close':playing?'pause':'play',16)+' '+label;
  button.setAttribute('aria-label',label+' narration');
+ window.echoKokoro?.syncStatus();
 }
-function openReader(id,paged=false){const b=state.books.find(x=>x.id===id);if(!b)return;activeBook=b;const d=document.querySelector('#reader-dialog');document.querySelector('#reader-content').innerHTML=`<div class="reader-head"><strong>${esc(b.title)}</strong><div class="reader-toolbar"><select id="reader-voice" aria-label="Reading voice">${voiceOptions()}</select><select id="reader-speed" aria-label="Narration speed">${[0.75,0.9,1,1.1,1.25,1.5].map(x=>`<option value="${x}" ${state.speed===x?'selected':''}>${x}×</option>`).join('')}</select><button class="btn small primary" data-listen="${esc(b.id)}">${uiIcon('play',16)} Listen</button><button class="btn small" data-close-reader>Close</button></div></div><article class="reader-body">${paged && b.text?'':esc(b.text||'This book has no readable text yet. Import a .epub, .txt, .md or .pdf book to read it here.')}</article>`;if(!d.open)d.showModal();refreshReaderTransport();if(typeof mountLibraryActions==='function')mountLibraryActions()}
+function openReader(id,paged=false){const b=state.books.find(x=>x.id===id);if(!b)return;activeBook=b;const d=document.querySelector('#reader-dialog');document.querySelector('#reader-content').innerHTML=`<div class="reader-head"><strong>${esc(b.title)}</strong><div class="reader-toolbar"><select id="reader-voice" aria-label="Reading voice">${voiceOptions()}</select><select id="reader-speed" aria-label="Narration speed">${[0.75,0.9,1,1.1,1.25,1.5].map(x=>`<option value="${x}" ${state.speed===x?'selected':''}>${x}×</option>`).join('')}</select><button class="btn small primary" data-listen="${esc(b.id)}">${uiIcon('play',16)} Listen</button><button class="btn small" data-close-reader>Close</button></div><div class="voice-wait" hidden><span role="status" data-voice-status="${esc(b.id)}"></span><button type="button" data-use-device>Use device voice</button></div></div><article class="reader-body">${paged && b.text?'':esc(b.text||'This book has no readable text yet. Import a .epub, .txt, .md or .pdf book to read it here.')}</article>`;if(!d.open)d.showModal();refreshReaderTransport();if(typeof mountLibraryActions==='function')mountLibraryActions()}
 function hideSplash(){try{if(window.echoHideSplash)window.echoHideSplash()}catch{}}
 function notify(s){if(typeof recordReaderNotification==='function')recordReaderNotification(s);playUiSound('notification');const t=document.querySelector('#toast');t.textContent=s;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600)}
 function openBook(id){const b=state.books.find(x=>x.id===id);if(!b)return;state.sessions++;save();trackActivity('book_open',b.title);location.hash=`read/${encodeURIComponent(id)}`}
@@ -457,7 +480,12 @@ document.addEventListener('pointercancel', event=>{
  delete event.target.dataset.scrubbing;
  updatePlayerTimeline();
 });
-document.addEventListener('change',e=>{if(e.target.id==='voice-setting'||e.target.id==='reader-voice'){state.voice=e.target.value||'';save();if(state.player&&playbackActive){if(Number.isFinite(state.playerCharacter))playFromCharacter(state.player,state.playerCharacter);else playFromPosition(state.player,currentPlayerPosition())}else renderPlayer();const picked=voiceFor();notify(picked?`Reading voice set to ${picked.name}.`:'Using the best voice on this device.');return}if(e.target.matches('[data-plan-check]')){const p=state.plans.find(x=>x.id===e.target.dataset.planCheck);if(p){p.done=Math.max(0,Math.min(p.days,p.done+(e.target.checked?1:-1)));save();render()}}if(e.target.id==='speed-setting'||e.target.id==='reader-speed'){const position=currentPlayerPosition();const wasPlaying=playbackActive;const book=state.books.find(x=>x.id===state.player);const text=book?playbackText(book):'';const character=Number.isFinite(state.playerCharacter)?state.playerCharacter:Math.floor(position/Math.max(1,state.playerDuration)*text.length);state.speed=Number(e.target.value);if(book){state.playerDuration=estimateDuration(text);state.playerPosition=character/Math.max(1,text.length)*state.playerDuration;state.playerCharacter=character;if(wasPlaying)playFromCharacter(state.player,character);else{save();renderPlayer()}}else save()}});
+document.addEventListener('change',e=>{if(e.target.id==='voice-setting'||e.target.id==='reader-voice'){const oldVoice=state.voice;state.voice=e.target.value||'';
+if(state.voice.startsWith('cloud:')&&!canUseGoogleVoice()){state.voice=oldVoice;e.target.innerHTML=voiceOptions();return}
+if(window.echoKokoro&&!echoKokoro.allow()){state.voice=oldVoice;e.target.innerHTML=voiceOptions();return}
+state.experimentalVoiceOptIn=state.voice.startsWith('kokoro:');
+if(playbackPaused){++playbackGeneration;window.echoKokoro?.stop();window.echoCloudPlayback?.stop();nativeVoiceStop();window.speechSynthesis?.cancel()}
+save();if(state.player&&playbackActive){if(Number.isFinite(state.playerCharacter))playFromCharacter(state.player,state.playerCharacter);else playFromPosition(state.player,currentPlayerPosition())}else renderPlayer();if(window.echoKokoro?.selected()){notify('Kokoro · '+echoKokoro.selected()+' selected.');return}const picked=voiceFor();notify(picked?`Reading voice set to ${picked.name}.`:'Using the best voice on this device.');return}if(e.target.matches('[data-plan-check]')){const p=state.plans.find(x=>x.id===e.target.dataset.planCheck);if(p){p.done=Math.max(0,Math.min(p.days,p.done+(e.target.checked?1:-1)));save();render()}}if(e.target.id==='speed-setting'||e.target.id==='reader-speed'){const position=currentPlayerPosition();const wasPlaying=playbackActive;const book=state.books.find(x=>x.id===state.player);const text=book?playbackText(book):'';const character=Number.isFinite(state.playerCharacter)?state.playerCharacter:Math.floor(position/Math.max(1,state.playerDuration)*text.length);state.speed=Number(e.target.value);if(book){state.playerDuration=estimateDuration(text);state.playerPosition=character/Math.max(1,text.length)*state.playerDuration;state.playerCharacter=character;if(wasPlaying)playFromCharacter(state.player,character);else{if(playbackPaused&&window.echoKokoro?.selected()){++playbackGeneration;echoKokoro.stop()}save();renderPlayer()}}else save()}});
 document.querySelector('#global-search').addEventListener('input',render);
 document.querySelector('#avatar-picker').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{state.avatar=await avatarFromFile(file);save();renderAvatar();if(route()==='you')render();notify('Profile picture updated.')}catch{notify('That image could not be opened. Try another photo.')}finally{e.target.value=''}});
 document.querySelector('#reader-dialog').addEventListener('click',e=>{if(e.target.id==='reader-dialog')closeReader()});
@@ -499,7 +527,7 @@ function renderForcedPasswordReset(){
 async function requestJSON(url,options={}){const headers={...(options.body?{'Content-Type':'application/json'}:{}),...(options.headers||{})};const response=await fetch(url,{credentials:'same-origin',...options,headers});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.error||'The request could not be completed.');return data}
 async function syncCloudNow(){if(!currentUser||!state)return;await requestJSON('/api/data.php',{method:'POST',body:JSON.stringify({state})})}
 function queueCloudSave(){if(currentUser&&!userCan('platform.sync'))return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncCloudNow().catch(()=>notify('Saved on this device. Account sync will retry when you are online.')),700)}
-async function openAccount(user,created=false){currentUser=user;if(typeof syncEchoAssistantAccess==='function')syncEchoAssistantAccess();if(user?.must_reset_password){renderForcedPasswordReset();return}let cloud=null;try{if(userCan('platform.read'))cloud=await requestJSON('/api/data.php')}catch{}const userKey=`${KEY}:user-${user.id}`,saved=localStorage.getItem(userKey),legacy=localStorage.getItem(KEY);if(cloud&&cloud.state&&Array.isArray(cloud.state.books)){state={...loadState(),...cloud.state,...readerThemeState(cloud.state)}}else if(saved){try{const savedState=JSON.parse(saved);state={...loadState(),...savedState,...readerThemeState(savedState)}}catch{state=loadState()}}else{state=loadState();if(!legacy||created)state.name=user.name||state.name}try{localStorage.setItem(userKey,JSON.stringify(state));if(legacy)localStorage.removeItem(KEY)}catch{}hideSplash();document.querySelector('#auth-view').hidden=true;document.querySelector('.app-shell').hidden=false;document.querySelector('#global-search').value='';render();refreshGoogleAuthAvailability();dateClockTimer();trackActivity('app_open');if(!cloud?.state&&userCan('platform.sync'))try{await syncCloudNow()}catch{notify('Account is open. Cloud sync will retry when you are online.')}}
+async function openAccount(user,created=false){currentUser=user;if(typeof syncEchoAssistantAccess==='function')syncEchoAssistantAccess();if(user?.must_reset_password){renderForcedPasswordReset();return}let cloud=null;try{if(userCan('platform.read'))cloud=await requestJSON('/api/data.php')}catch{}const userKey=`${KEY}:user-${user.id}`,saved=localStorage.getItem(userKey),legacy=localStorage.getItem(KEY);if(cloud&&cloud.state&&Array.isArray(cloud.state.books)){state={...loadState(),...cloud.state,...readerThemeState(cloud.state)}}else if(saved){try{const savedState=JSON.parse(saved);state={...loadState(),...savedState,...readerThemeState(savedState)}}catch{state=loadState()}}else{state=loadState();if(!legacy||created)state.name=user.name||state.name}normalizeReadingVoice();try{localStorage.setItem(userKey,JSON.stringify(state));if(legacy)localStorage.removeItem(KEY)}catch{}hideSplash();document.querySelector('#auth-view').hidden=true;document.querySelector('.app-shell').hidden=false;document.querySelector('#global-search').value='';render();refreshGoogleAuthAvailability();dateClockTimer();trackActivity('app_open');if(!cloud?.state&&userCan('platform.sync'))try{await syncCloudNow()}catch{notify('Account is open. Cloud sync will retry when you are online.')}}
 async function startAuth(){
   if(location.hash.startsWith('#verify?')){renderTokenPage('verify');return}if(location.hash.startsWith('#reset?')){renderTokenPage('reset');return}if(location.hash==='#recover'||location.hash==='#recovery'){renderRecoveryPage();return}
   const url=new URL(location.href),googleError=url.searchParams.get('google_error'),googleLinked=url.searchParams.get('google_linked')==='1';

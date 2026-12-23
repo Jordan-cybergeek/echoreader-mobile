@@ -212,18 +212,32 @@ function ai_cache_path(string $cacheDir, string $hash): string
 // ---------------------------------------------------------------------------
 // status: what this user may still use. No budget totals, no other users.
 // ---------------------------------------------------------------------------
+function ai_can_narrate(int $userId): bool
+{
+    global $pdo;
+    $permissions = user_permissions($userId);
+    if (in_array('platform.premium', $permissions, true) || in_array('platform.pro_plus', $permissions, true)) {
+        return true;
+    }
+    // Match the legacy Echo Plus membership flag used by auth.php.
+    $query = $pdo->prepare('SELECT echo_plus FROM users WHERE id = ?');
+    $query->execute([$userId]);
+    return (bool)$query->fetchColumn();
+}
+
 if ($action === 'status') {
     $userId = require_user_id();
     $proPlus = user_has_permission($userId, 'platform.pro_plus');
     $chatEnabled = $proPlus && ai_flag('chat_enabled', true);
+    $canNarrate = ai_can_narrate($userId);
     $characterLimit = (int)ai_number('tts_daily_chars', 8000);
     $tokenLimit = (int)ai_number('chat_daily_tokens', 40000);
     reply([
-        'tts_enabled' => ai_flag('tts_enabled', true),
+        'tts_enabled' => $canNarrate && ai_flag('tts_enabled', true),
         'chat_enabled' => $chatEnabled,
         'echo_pro_plus' => $proPlus,
         'voice' => ai_setting('tts_voice', 'en-US-Chirp3-HD-Charon'),
-        'tts_chars_left' => max(0, $characterLimit - ai_user_day_chars($userId)),
+        'tts_chars_left' => $canNarrate ? max(0, $characterLimit - ai_user_day_chars($userId)) : 0,
         'chat_tokens_left' => $chatEnabled ? max(0, $tokenLimit - ai_user_day_tokens($userId)) : 0,
     ]);
 }
@@ -233,6 +247,9 @@ if ($action === 'status') {
 // ---------------------------------------------------------------------------
 if ($action === 'tts') {
     $userId = require_user_id();
+    if (!ai_can_narrate($userId)) {
+        reply(['error' => 'Google narration requires Echo Plus or Pro Plus.', 'code' => 'premium_required'], 403);
+    }
     if ($method !== 'POST') {
         reply(['error' => 'Use POST for this action.'], 405);
     }
