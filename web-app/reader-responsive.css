@@ -164,8 +164,12 @@ body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"
   overflow: hidden;
   color: #fff6e4;
   text-align: left;
-  font: 500 clamp(11px, 16cqi, 32px)/1.08 Georgia, serif;
+  font: 500 clamp(11px, 16cqi, 32px)/1.08 'Montserrat', var(--sans), sans-serif;
   text-shadow: none;
+}
+.reader-ui .cloth-cover .cover-title.long-title {
+  -webkit-line-clamp: 3;
+  font-size: clamp(9px, 12cqi, 24px);
 }
 .reader-ui .cloth-cover .cover-rings {
   position: absolute;
@@ -350,7 +354,7 @@ body.reader-ui #player [data-elapsed] { color: #cccbd6; }
 body.reader-ui[data-reader-accent="purple"] { background:#000; }
 .reader-ui[data-reader-accent="purple"] :is(.app-shell:not(.is-admin),.topbar,.searchbox,.hero,.shelf-card,.panel,.reading-overview,.reading-welcome,.dropzone,.bottom-nav,.mini-player,.home-current-book,.home-empty,.profile-hero,.metric,.library-empty,.library-discover-hero,.library-discover-search,.library-discover-status select,.library-discover-mood,.library-discover-empty,.reading-plans-empty,.reading-plans-create,.reading-plans-card,.reading-plans-linked-book,.reading-plans-plan-icon,.reader-accent-option,.reader-dialog,.cover-picker,.import-cover-choice,.reader-tour-bubble,.reader-page-footer,.reader-pagination-active .reader-body,.book-opening,.library-book-menu,.library-delete-dialog,.reader-settings-sheet,.echo-ai-panel,.design-preview-banner,.auth-view,.auth-card,#splash) { color:#f5f2fa; background:#111116!important; background-image:none!important; border-color:#ffffff20; box-shadow:none; }
 .reader-ui[data-reader-accent="purple"] .app-shell:not(.is-admin) *, .reader-ui[data-reader-accent="purple"] :is(.reader-dialog,.reader-tour-bubble,.reader-settings-sheet,.echo-ai-panel,#splash) * { color:#f5f2fa!important; }
-.reader-ui[data-reader-accent="purple"] :is(input,select,textarea,.btn:not(.primary),.reader-page-button:not(.is-next)) { color:#f5f2fa!important; background:#1c1a22!important; border-color:#ffffff28!important; }
+.reader-ui[data-reader-accent="purple"] :is(input:not(.player-seek),select,textarea,.btn:not(.primary),.reader-page-button:not(.is-next)) { color:#f5f2fa!important; background:#1c1a22!important; border-color:#ffffff28!important; }
 .reader-ui[data-reader-accent="purple"] :is(.btn.primary,.reader-page-button.is-next,.mini-player .player-play) { color:#fff!important; background:#7c35bd!important; border-color:#a95de5!important; }
 .reader-ui[data-reader-accent="purple"] .bottom-nav a.active,.reader-ui[data-reader-accent="purple"] .bottom-nav a[aria-current="page"],.reader-ui[data-reader-accent="purple"] .reader-accent-option[aria-checked="true"] { color:#fff!important; background:#30213c!important; border-color:#a95de5!important; }
 .reader-ui[data-reader-accent="purple"] .reader-accent-option[aria-checked="true"] { color:#fff!important; }

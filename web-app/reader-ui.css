@@ -44,7 +44,7 @@ body.reader-ui {
 .reader-ui .hero-copy .quote { color: #c5ccd3; font-size: 14px; font-style: normal; font-family: var(--sans); max-width: 560px; line-height: 1.8; margin: 16px 0; }
 .reader-ui .hero-copy > .subtle { font-size: 12px; }
 .reader-ui .cover { border: 1px solid #ffffff12; border-radius: 10px; box-shadow: 0 12px 25px #0005, inset 2px 0 #ffffff14; }
-.reader-ui .cover .cover-title { font-family: var(--serif); font-size: 23px; line-height: 1.12; }
+.reader-ui .cover .cover-title { font-family: 'Montserrat', var(--sans), sans-serif; font-size: 23px; line-height: 1.12; }
 .reader-ui .book-card .cover { aspect-ratio: 2 / 2.8; }
 .reader-ui .book-title { font-family: var(--sans); font-size: 13px; line-height: 1.5; margin-top: 13px; font-weight: 600; }
 .reader-ui .book-author { font-size: 11px; }

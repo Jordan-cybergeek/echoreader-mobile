@@ -20,11 +20,12 @@ function userCan(permission){return Array.isArray(currentUser?.permissions)&&cur
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function cover(book, extra = '') {
  const title = esc(book.title);
+ const titleClass = String(book.title ?? '').length > 18 ? ' long-title' : '';
  const photo = book.customPhoto || (/^https:\/\/(?:images|plus)\.unsplash\.com\//.test(book.unsplash?.url) ? book.unsplash.url : '');
  if (photo) {
   return `<div class="cover ${extra} cloth-cover photo-jacket" style="--cloth:#253044" aria-hidden="true">
    <img referrerpolicy="no-referrer" src="${esc(photo)}" alt="">
-   <span class="cover-title">${title}</span><span class="cover-rings"></span>
+   <span class="cover-title${titleClass}">${title}</span><span class="cover-rings"></span>
   </div>`;
  }
  if (book.cover) {
@@ -33,7 +34,7 @@ function cover(book, extra = '') {
  const palette = ['#264e55', '#574576', '#82453d', '#304e72', '#635034', '#375848'];
  const index = Array.from(String(book.title)).reduce((sum, char) => sum + char.codePointAt(0), 0);
  return `<div class="cover ${extra} cloth-cover" style="--cloth:${palette[index % palette.length]}" aria-hidden="true">
-  <span class="cover-title">${title}</span>
+  <span class="cover-title${titleClass}">${title}</span>
   <span class="cover-rings"></span>
  </div>`;
 }
