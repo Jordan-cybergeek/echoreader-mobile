@@ -32,25 +32,8 @@
                 postMessage({loaded:item.loaded, progress:item.total ? Math.min(100, Math.floor(item.loaded/item.total*100)) : -1});
             }
           };
-          let adapter = null;
-          try {
-            if (typeof navigator !== 'undefined' && navigator.gpu)
-              adapter = await navigator.gpu.requestAdapter();
-          } catch (error) {
-            console.warn('Kokoro WebGPU adapter unavailable; using WASM.', error);
-          }
-          let backend = 'wasm', fallback = !adapter;
-          if (adapter) {
-            try {
-              model = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {...options, device:'webgpu'});
-              backend = 'webgpu';
-            } catch (error) {
-              fallback = true;
-              console.warn('Kokoro WebGPU setup failed; using WASM.', error);
-            }
-          }
-          if (!model) model = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {...options, device:'wasm'});
-          postMessage({backend, fallback});
+          model = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {...options, device:'wasm'});
+          postMessage({backend:'wasm', fallback:false});
         }
         if(data.warm){postMessage({ready:true});return;}
         postMessage({generating:true});
@@ -78,26 +61,37 @@
     if (panel) panel.hidden = !(same && selected() && (playbackActive ? busyText : playbackPaused && hint));
     status.textContent = same && selected() ? (playbackActive ? busyText : playbackPaused ? hint : '') : '';
   }
+  function switchToEnglishDeviceVoice(reason) {
+    const id = state.player;
+    const voice = typeof voiceFor === 'function' ? voiceFor() : null;
+    if ((reason && playbackPaused) || !selected() || !id || !voice || !/^en(?:[-_]|$)/i.test(voice.lang || '') ||
+        (!nativeVoice() && (!window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function'))) return false;
+    const at = Number.isFinite(state.playerCharacter) ? state.playerCharacter : 0;
+    stop();
+    dispose();
+    state.voice = voice.voiceURI;
+    state.experimentalVoiceOptIn = false;
+    document.querySelectorAll('#reader-voice,#voice-setting').forEach(el => {
+      el.innerHTML = voiceOptions();
+      el.value = state.voice;
+    });
+    if (typeof save === 'function') save();
+    playFromCharacter(id, at);
+    if (reason) notify(reason + ' Switched to English device voice (' + voice.name + ').');
+    return true;
+  }
   if (typeof document.addEventListener === 'function') document.addEventListener('click', event => {
     const fallback = event.target.closest('[data-use-device]');
     if (!fallback || !selected()) return;
     const id = fallback.parentElement.querySelector('[data-voice-status]').dataset.voiceStatus;
     if (id !== state.player) return;
-    if (!nativeVoice() && (!window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function')) {
-      fallback.textContent='No device voice available';
-      return;
-    }
-    const at = state.playerCharacter || 0;
-    const device = voiceFor();
-    state.voice = device?.voiceURI || '';
-    document.querySelectorAll('#reader-voice,#voice-setting').forEach(el => {el.innerHTML=voiceOptions(); el.value=state.voice;});
-    playFromCharacter(id, at);
+    if (!switchToEnglishDeviceVoice()) fallback.textContent='No English device voice available';
   });
   function dispose() {
     clearTimeout(idle);
     worker?.terminate();
     worker = null;
-    if (pending) { clearTimeout(pending.timer); pending.done(); pending.reject(Error('Cancelled')); pending = null; }
+    if (pending) { clearTimeout(pending.timer); clearTimeout(pending.noticeTimer); pending.done(); pending.reject(Error('Cancelled')); pending = null; }
   }
   function stop() {
     clearInterval(tick);
@@ -120,13 +114,12 @@
   }
   function fail(gen, error) {
     if (gen!==playbackGeneration) return;
-    console.warn('Kokoro unavailable',error?.stage || 'audio',error?.name);
+    console.warn('Kokoro unavailable',error?.stage || 'audio',error?.message || error?.name);
     stop();
     dispose();
     const reason=error?.stage || 'Audio playback';
-    hint=reason==='Speech generation' && error?.timedOut
-      ? 'Speech generation timed out after 90 seconds. Resume retries Kokoro. Use a device voice to listen now.'
-      : reason+(error?.timedOut?' timed out.':' failed.')+' Tap Resume to retry or use a device voice.';
+    const failure=error?.timedOut?' timed out after 90 seconds.':' failed'+(error?.message?': '+error.message+'.':'.');
+    hint='Kokoro '+reason.toLowerCase()+failure+' Tap Resume to retry Kokoro or use a device voice.';
     voiceStalled();
     notify(hint);
   }
@@ -141,6 +134,14 @@
       dispose();
       job.reject(Object.assign(Error('Voice timeout'),{stage,timedOut:true}));
     },90000);
+  }
+  function reportSlowGeneration(job) {
+    if (pending!==job || job.abandoned || !session || playbackPaused) return;
+    if (source) {
+      job.noticeTimer=setTimeout(()=>reportSlowGeneration(job),3000);
+      return;
+    }
+    message('Kokoro is still generating audio. It will play when ready.');
   }
   function generate(index) {
     clearTimeout(idle);
@@ -179,24 +180,24 @@
             pending.generating=true;
             watch(pending,'Speech generation');
             const generating=pending;
-            setTimeout(()=>{
-              if(pending===generating && !generating.abandoned && !source && session){
-                message('Kokoro is still creating audio. Use a device voice to listen now.');
-              }
-            },12000);
+            pending.noticeTimer=setTimeout(()=>reportSlowGeneration(generating),12000);
             if (!source && !pending.abandoned) message('Preparing narration…');
             return;
           }
           const job=pending;
           clearTimeout(job.timer);
+          clearTimeout(job.noticeTimer);
           pending=null;
           job.done();
           if (job.warm && data.ready) job.resolve();
-          else if (data.error || !data.samples?.length) job.reject(Object.assign(Error('Synthesis failed'),{stage:job.stage}));
+          else if (data.error || !data.samples?.length) {
+            const detail=typeof data.error==='string'?data.error:data.error?'Kokoro worker failed':'Kokoro returned no audio';
+            job.reject(Object.assign(Error(detail),{stage:job.stage}));
+          }
           else job.resolve(data);
         };
         worker.onmessage=e=>finish(e.data);
-        worker.onerror=()=>finish({error:true});
+        worker.onerror=event=>finish({error:event.message || 'Kokoro worker failed'});
       }
       let done;
       const completed = new Promise(resolveDone=>{done=resolveDone});

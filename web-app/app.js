@@ -130,7 +130,7 @@ function currentVoiceName(){const v=voiceFor();return v?v.name:'device voice'}
 function speechChunks(text,kokoro=false){
  const source=String(text||'');const chunks=[];let start=0;
  while(start<source.length){
-  const limit=kokoro ? (start===0 ? 64 : 180) : 260;
+  const limit=kokoro ? 64 : 260;
   const minimum=kokoro ? 32 : 80;
   let end=Math.min(source.length,start+limit);
   if(end<source.length){
@@ -162,7 +162,7 @@ u.onstart=()=>{if(playbackGeneration!==gen)return;voiceLastEvent=Date.now();voic
 u.onboundary=event=>{if(playbackGeneration!==gen||playbackPaused)return;voiceLastEvent=Date.now();if(narrationTiming)narrationTiming.boundaries=true;publishNarrationPosition(startChar+(event.charIndex||0),'boundary');const position=Math.min(state.playerDuration||0,((startChar+(event.charIndex||0))/voiceTotalChars)*(state.playerDuration||0));if(position>playbackBase){playbackBase=position;playbackStartedAt=Date.now();state.playerPosition=position}};
 u.onend=()=>{if(playbackGeneration!==gen||playbackPaused)return;voiceLastEvent=Date.now();publishNarrationPosition(startChar+chunk.length,'chunk-end');narrationTiming=null;speakVoiceAt(index+1)};
 u.onerror=event=>{voiceLastEvent=Date.now();if(playbackGeneration!==gen)return;const err=event&&event.error;if(err==='interrupted'||err==='canceled')return;voiceErrors++;if(voiceErrors>1){playbackGeneration++;stopPlaybackTimer();stopVoiceWatchdog();voiceQueue=[];voiceIndex=0;playbackActive=false;playbackPaused=true;state.playerPosition=Math.min(state.playerDuration||0,(startChar/voiceTotalChars)*(state.playerDuration||0));save();renderPlayer();notify('That voice stopped on this device. Choose another voice from your profile.');return}speakVoiceAt(index+1)};
-voiceUtterance=u;utterance=u;try{synth.speak(u)}catch{voiceErrors++;if(voiceErrors>1){playbackGeneration++;stopPlaybackTimer();stopVoiceWatchdog();voiceQueue=[];voiceIndex=0;playbackActive=false;playbackPaused=true;state.playerPosition=Math.min(state.playerDuration||0,(startChar/voiceTotalChars)*(state.playerDuration||0));save();renderPlayer();notify('That voice stopped on this device. Choose another voice from your profile.')}else speakVoiceAt(index+1)}}
+voiceUtterance=u;utterance=u;try{synth.speak(u)}catch{voiceErrors++;if(voiceErrors>1){playbackGeneration++;stopPlaybackTimer();stopVoiceWatchdog();voiceQueue=[];voiceIndex=0;playbackActive=false;playbackPaused=true;state.playerPosition=Math.min(state.playerDuration||0,(startChar/voiceTotalChars)*(state.playerDuration||0));save();renderPlayer();notify('That voice stopped on this device. Choose another voice from your profile.')}else speakVoiceAt(index+1);return}if(synth.paused)try{synth.resume()}catch(error){console.warn('Device speech engine could not resume.',error)}}
 function playbackText(b){return String(b.text||`${b.title} by ${b.author}. ${b.description}`).replace(/\r\n?/g,'\n').trim()}
 function estimateDuration(text){return Math.max(1,text.trim().split(/\s+/).filter(Boolean).length/(2.5*state.speed))}
 function formatTime(seconds){const n=Math.max(0,Math.floor(Number(seconds)||0));return `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`}
@@ -215,7 +215,7 @@ function beginNarrationChunk(index,source='device'){
  narrationTiming={generation:playbackGeneration,index,start,length:chunk.length,startedAt:Date.now(),seconds:estimateDuration(chunk),source,boundaries:false};
  publishNarrationPosition(start,'chunk');
 }
-function playFromCharacter(id,offset){return playFromPosition(id,0,Math.max(0,Math.floor(Number(offset)||0)))}
+function playFromCharacter(id,offset){const book=state.books.find(item=>item.id===id);const text=book?playbackText(book):'';const at=Math.max(0,Math.floor(Number(offset)||0));return playFromPosition(id,0,at>=text.length&&text.length>0?0:at)}
 function playFromPosition(id,position,exactOffset,quiet=false){
  const b=state.books.find(x=>x.id===id);if(!b)return;
  if(window.echoKokoro && !echoKokoro.allow())return;

@@ -1,7 +1,17 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-const requests=[], positions=[], nodes=[];
+const appSource=fs.readFileSync('web-app/app.js','utf8');
+const playbackStart=appSource.indexOf('function playFromCharacter');
+const playbackEnd=appSource.indexOf('function playFromPosition',playbackStart);
+const playbackEnv={state:{books:[{id:'end-book',text:'Last passage.'}]},playbackText:book=>book.text,playFromPosition:(...args)=>args};
+vm.runInNewContext(appSource.slice(playbackStart,playbackEnd),playbackEnv);
+assert.deepEqual(Array.from(playbackEnv.playFromCharacter('end-book',13)),['end-book',0,0]);
+assert.deepEqual(Array.from(playbackEnv.playFromCharacter('end-book',5)),['end-book',0,5]);
+const requests=[], positions=[], nodes=[], fallbacks=[];
+const kokoroSource=fs.readFileSync('web-app/reader-kokoro.js','utf8');
+assert.match(kokoroSource,/model = await KokoroTTS\.from_pretrained\('onnx-community\/Kokoro-82M-v1\.0-ONNX', \{\.\.\.options, device:'wasm'\}\);\s*postMessage\(\{backend:'wasm', fallback:false\}\);/);
+assert.doesNotMatch(kokoroSource,/device:'webgpu'/);
 let sample, interval, finished=false, send;
 class Worker {
   postMessage(request){requests.push(request);send=data=>this.onmessage({data});sample=()=>this.onmessage({data:{samples:new Float32Array(24000),rate:24000}})}
@@ -15,8 +25,12 @@ class AudioContext {
   createBuffer(){return {copyToChannel(){},duration:1}}
   createBufferSource(){source={start(at){this.at=at;nodes.push(this)},stop(){this.stopped=true},disconnect(){},connect(){}};return source}
 }
-const env={Worker,AudioContext,URL,Blob,console,document:{querySelector:()=>null},voiceOptions:()=>'<option selected>device</option>',
-  confirm:()=>true,voiceIndex:0,voiceQueue:['Hello ','friend'],voiceStarts:[0,6],state:{voice:'kokoro:am_michael',speed:1.25},
+const env={Worker,AudioContext,URL,Blob,console,document:{querySelector:()=>null,querySelectorAll:()=>[]},voiceOptions:()=>'<option selected>device</option>',
+  confirm:()=>true,voiceIndex:0,voiceQueue:['Hello ','friend'],voiceStarts:[0,6],
+  nativeVoice:()=>false,speechSynthesis:{},SpeechSynthesisUtterance:function(){},
+  voiceFor:()=>({voiceURI:'en-US-device',lang:'en-US',name:'English test voice'}),
+  playFromCharacter:(id,at)=>{fallbacks.push({id,at});env.playbackActive=true;env.playbackPaused=false},save(){},
+  state:{voice:'kokoro:am_michael',speed:1.25,player:'test-book',playerCharacter:17},
   playbackGeneration:1,playbackActive:true,playbackPaused:false,pausePlayback(){env.playbackActive=false;env.playbackPaused=true;k.pause()},notify(){},setTimeout:()=>1,clearTimeout(){},
   setInterval(fn){interval=fn;return 1},clearInterval(){},refreshReaderTransport(){},beginNarrationChunk(){},
   publishNarrationPosition:n=>positions.push(n),finishPlayback(){finished=true},voiceStalled(){throw Error('unexpected stall')}
@@ -63,6 +77,10 @@ env.setTimeout=(fn,ms)=>{timers.set(++serial,{fn,at:now+ms});return serial};
 env.clearTimeout=id=>timers.delete(id);
 env.voiceStalled=()=>{env.playbackGeneration++;env.playbackActive=false;env.playbackPaused=true};
 env.notify=text=>{failure=text};
+env.state.player='test-book';
+env.state.playerCharacter=17;
+env.voiceQueue=['Slow passage'];
+env.voiceStarts=[17];
 function advance(ms) {
   now+=ms;
   for(const [key,timer] of timers) if(now>=timer.at){timers.delete(key);timer.fn()}
@@ -72,15 +90,19 @@ advance(50000);send({progress:50,loaded:100});
 advance(50000);send({progress:100,loaded:200});
 advance(50000);send({generating:true});
 advance(15000);await flush();
-assert.match(k.label(),/still creating audio/);
+assert.deepEqual(fallbacks,[]);
+assert.equal(env.state.voice,'kokoro:am_michael');
+assert.match(k.label(),/Kokoro is still generating audio/);
 advance(35000);await flush();
-assert.equal(failure,'');
 advance(40001);await flush();
-assert.match(failure,/Speech generation timed out/);
-console.log('Slow model download and synthesis timeout tests passed.');
+assert.equal(fallbacks.length,0);
+assert.equal(env.state.voice,'kokoro:am_michael');
+assert.match(failure,/Kokoro speech generation timed out after 90 seconds/);
+console.log('Slow Kokoro generation keeps Kokoro selected and reports a retryable timeout.');
 
 env.playbackActive=true;
 env.playbackPaused=false;
+env.state.voice='kokoro:am_michael';
 env.state.player='long';
 env.voiceQueue=['A','B','C','D','E','F','G'];
 env.voiceStarts=[0,1,2,3,4,5,6];
