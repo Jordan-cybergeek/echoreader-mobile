@@ -276,6 +276,9 @@ function homePage(){
  const display=name && name!=='Reader' ? name : (currentUser?.name||name||'Reader');
  const books=state.books;
  const featured=books.find(b=>b.id===state.player)||books.find(b=>Number(b.progress)>0&&Number(b.progress)<100)||books[0];
+ const otherBooks=featured?books.filter(book=>book.id!==featured.id):[];
+ const visibleShelfBooks=otherBooks.slice(0,3);
+ const additionalShelfBooks=otherBooks.slice(3,6);
  const progress=featured?Math.max(0,Math.min(100,Math.round(Number(featured.progress)||0))):0;
  return `<div class="page reader-home">
   <header class="home-heading"><div><time data-local-clock datetime="${now.toISOString()}">${esc(homeClock(now))}</time><h1><span data-greeting>${esc(greeting(now))},</span> <span>${esc(display)}</span></h1></div>${featured?`<button class="btn home-import" type="button" data-import>${uiIcon('plus',18)}<span>Add book</span></button>` : ''}</header>
@@ -291,12 +294,22 @@ function homePage(){
   </section>`:`<section class="home-empty"><div><h2>Your library is ready for a story.</h2><p>Import a book to start reading or listening.</p></div><button class="btn primary" type="button" data-import>${uiIcon('plus',18)} Import a book</button></section>`}
   ${featured && books.length>1 ? `<section class="next-reads" aria-label="More books">
     <header><h2>On your shelf</h2><a href="#books">View library &rsaquo;</a></header>
-    ${books.filter(book=>book.id!==featured.id).slice(0,3).map(book=>`
+    ${visibleShelfBooks.map(book=>`
       <button type="button" data-read="${esc(book.id)}">
         <span class="next-cover">${cover(book)}</span>
         <span class="next-meta"><strong>${esc(book.title)}</strong><span>${esc(book.author || 'Your collection')}</span></span>
         <small>${Number(book.progress)>=100?'Finished':Number(book.progress)>0?Math.round(book.progress)+'%':'Read'}</small>
       </button>${photoCredit(book)}`).join('')}
+  </section>` : ''}
+  ${additionalShelfBooks.length ? `<section class="home-shelf" aria-labelledby="home-more-title">
+    <div class="section-head"><h2 id="home-more-title">More to explore</h2><a href="#discover">Discover more &rsaquo;</a></div>
+    <div class="shelf-strip" aria-label="More books from your shelf">
+      ${additionalShelfBooks.map(book=>`<button class="home-shelf-card" type="button" data-read="${esc(book.id)}">
+        ${cover(book)}
+        <strong>${esc(book.title)}</strong>
+        <small>${esc(book.author || 'Your collection')}</small>
+      </button>`).join('')}
+    </div>
   </section>` : ''}
  </div>`;
 }

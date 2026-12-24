@@ -138,6 +138,7 @@ body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"
 .reader-ui .home-shelf { margin-top: 26px; }
 .reader-ui .home-shelf h2 { font-size: 20px; margin: 0; }
 .reader-ui .home-shelf a { display: inline-flex; align-items: center; gap: 6px; color: var(--reader-accent); font-size: 13px; text-decoration: none; }
+.reader-ui .home-shelf .section-head { margin-bottom: 10px; }
 .reader-ui .shelf-strip {
   display: grid;
   grid-auto-flow: column;
@@ -148,6 +149,16 @@ body.reader-ui:not([data-reader-accent="purple"]):not([data-reader-accent="blue"
   padding: 5px 2px 14px;
 }
 .reader-ui .shelf-strip > * { scroll-snap-align: start; }
+.reader-ui .shelf-strip .home-shelf-card {
+  display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+  min-width: 0; padding: 0; border: 0; border-radius: 0;
+  background: transparent; color: inherit; text-align: left;
+}
+.reader-ui .home-shelf-card .cover { width: 100%; min-height: 0; aspect-ratio: 2 / 2.8; }
+.reader-ui .home-shelf-card > strong,
+.reader-ui .home-shelf-card > small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.reader-ui .home-shelf-card > strong { font-size: 14px; }
+.reader-ui .home-shelf-card > small { color: var(--muted); font-size: 12px; }
 .reader-ui .cover.cloth-cover {
   isolation: isolate;
   position: relative;
