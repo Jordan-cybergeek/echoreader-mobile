@@ -96,7 +96,7 @@
     if (playbackGeneration !== gen) return;
     stopAudio();
     var code = error && error.code ? String(error.code) : '';
-    if (code === 'setup' || code === 'disabled' || code === 'budget') cloudOffline = true;
+    if (code === 'setup' || code === 'disabled' || code === 'budget' || code === 'allowance') cloudOffline = true;
     if (fallbackGeneration !== gen) {
       fallbackGeneration = gen;
       if (typeof notify === 'function') notify('Using your device voice for this part.');
@@ -521,8 +521,8 @@
       return '<tr><td>' + esc(key) + '</td><td>' + count(row.requests) + '</td><td>' + count(row.tts) + '</td><td>' + count(row.chat) + '</td><td>' + money(row.cost) + '</td></tr>';
     }).join('');
     var userRows = (data.users || []).map(function (row) {
-      return '<tr><td>' + esc(row.name || 'Reader') + '<br><small>' + esc(row.email || '') + '</small></td><td>' + count(row.characters) + '</td><td>' + count(row.tokens) + '</td><td>' + money(row.cost) + '</td><td>' + esc(String(row.last_used || '').slice(0, 16)) + '</td><td><button type="button" data-ai-open-user="' + Number(row.id) + '">Open</button></td></tr>';
-    }).join('') || '<tr><td colspan="6">No AI use recorded this month.</td></tr>';
+      return '<tr><td>' + esc(row.name || 'Reader') + '<br><small>' + esc(row.email || '') + '</small></td><td>' + count(row.characters) + '</td><td>' + count(row.all_characters) + '</td><td>' + count(row.tokens) + ' / ' + count(row.all_tokens) + '</td><td>' + money(row.cost) + '</td><td>' + esc(String(row.last_used || '').slice(0, 16)) + '</td><td><button type="button" data-ai-open-user="' + Number(row.id) + '">Open</button></td></tr>';
+    }).join('') || '<tr><td colspan="7">No AI use recorded this month.</td></tr>';
     var settings = data.settings || {};
     var voiceOptions = VOICES.map(function (entry) {
       return '<option value="' + entry[0] + '"' + (settings.tts_voice === entry[0] ? ' selected' : '') + '>' + entry[0] + ' · ' + entry[1] + '</option>';
@@ -543,8 +543,8 @@
       + '<article class="echo-ai-kpi"><span>REQUESTS</span><strong>' + count((Number(data.channel && data.channel.requests)) || 0) + '</strong><small style="color:#a49db8;font-size:11px">' + count(Number(data.channel && data.channel.errors) || 0) + ' errors · ' + count(Number(data.channel && data.channel.blocked) || 0) + ' stopped by limits</small></article>'
       + '<article class="echo-ai-kpi"><span>VOICE CACHE</span><strong>' + count(Number(data.cache && data.cache.files) || 0) + '</strong><small style="color:#a49db8;font-size:11px">files · ' + count(Number(data.cache && data.cache.hits) || 0) + ' free replays</small></article>'
       + '</div>'
-      + '<div class="echo-ai-section"><h3>Per user this month</h3>'
-      + '<table class="echo-ai-table"><thead><tr><th>Reader</th><th>Characters</th><th>Tokens</th><th>Cost</th><th>Last used</th><th></th></tr></thead><tbody>' + userRows + '</tbody></table>'
+      + '<div class="echo-ai-section"><h3>Per user</h3>'
+      + '<table class="echo-ai-table"><thead><tr><th>Reader</th><th>Characters this month</th><th>Characters all time</th><th>Tokens this month / all time</th><th>Cost this month</th><th>Last used</th><th></th></tr></thead><tbody>' + userRows + '</tbody></table>'
       + '<div class="echo-ai-actions"><a class="btn small" href="/api/admin_features.php?action=ai_usage_export">Download CSV</a>'
       + '<button type="button" class="btn small" id="ai-usage-refresh">Refresh</button>'
       + '<button type="button" class="btn small" id="ai-voice-check">Check voice key</button></div></div>'

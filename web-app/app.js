@@ -9,6 +9,7 @@ const samples=[
 ];
 const plansSeed=[];
 let state=loadState();let currentUser=null;let syncTimer=null;let authMode='login';let activeBook=null;let utterance=null;let toastTimer;let activeFilter='All';let playbackInterval=null;let playbackStartedAt=0;let playbackBase=0;let playbackOffset=0;let playbackActive=false;let playbackPaused=false;let lastPlaybackSave=0;let playbackGeneration=0;let adminCurrentPage=1;let activeAdminProfile=null;let adminSearchTimer=null;let activeAdminProfileTab='overview';let voiceList=[];let voiceQueue=[];let voiceStarts=[];let voiceIndex=0;let voiceTotalChars=1;let voiceUtterance=null;let voicePicked=null;let voiceWatchdog=null;let voiceLastEvent=0;let voiceErrors=0;let nativeVoiceToken='';
+let googleAuthStatus='checking';let googleAuthStatusPromise=null;
 function readerThemeState(saved){
  const choice=saved&&saved.readerAccent;
  return {readerAccent:saved&&saved.readerThemeVersion===3&&['original','purple','blue'].includes(choice)?choice:'original',readerThemeVersion:3};
@@ -22,7 +23,7 @@ function card(b){return `<article class="book-card" data-open="${esc(b.id)}" tab
 let readerRouted=false;
 function route(){return location.hash.slice(1).split('/')[0]||'home'}
 function nav(){const selected=route()==='read'?'books':route();document.querySelectorAll('[data-nav]').forEach(a=>{const active=a.dataset.nav===selected;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
-function render(){if(typeof syncEchoAssistantAccess==='function')syncEchoAssistantAccess();if(typeof ensureEchoReaderSamples==='function'){const previousCount=state.books.length;ensureEchoReaderSamples();if(state.books.length>previousCount&&typeof recordReaderNotification==='function')recordReaderNotification('Two short EchoReader sample books are ready in your library.',{title:'Your EchoReader collection',kind:'update'})}const secure=location.hash.match(/^#(verify|reset)\?/);if(secure){document.querySelector('.app-shell').hidden=true;renderTokenPage(secure[1]);return}const openDialog=document.querySelector('#reader-dialog');if(readerRouted&&openDialog&&openDialog.open&&route()!=='read'){readerRouted=false;try{openDialog.close()}catch{}}nav();const page=route();document.querySelector('.app-shell').classList.toggle('is-admin',page==='admin');if(page==='admin')document.querySelector('#global-search').value='';const view=document.querySelector('#view');const q=document.querySelector('#global-search').value.trim().toLowerCase();if(q){view.innerHTML=searchPage(q);renderAvatar();if(typeof mountLibraryActions==='function')mountLibraryActions();if(typeof mountReaderNotifications==='function')mountReaderNotifications();return}const renders={home:homePage,books:booksPage,plans:plansPage,pricing:pricingPage,discover:discoverPage,you:youPage,read:readerRoute,admin:adminPage};view.innerHTML=(renders[page]||homePage)();if(page==='admin')mountAdminFeaturePanels();else if(currentUser&&!userCan('platform.sync'))view.insertAdjacentHTML('afterbegin','<div class="account-restriction-banner" role="status">This account has restricted, read-only access. Contact support if you need more permissions.</div>');renderAvatar();renderPlayer();if(typeof mountLibraryActions==='function')mountLibraryActions();if(typeof mountReaderNotifications==='function')mountReaderNotifications();mountUserNotifications();mountUiSoundSettings();if(typeof mountReaderAppearance==='function')mountReaderAppearance();if(typeof mountReaderTour==='function')mountReaderTour();if(page==='read'){readerRouted=true;openReader(decodeURIComponent(location.hash.split('/')[1]||''))};if(page==='admin')loadAdminDashboard(adminCurrentPage);}
+function render(){if(typeof syncEchoAssistantAccess==='function')syncEchoAssistantAccess();if(typeof ensureEchoReaderSamples==='function'){const previousCount=state.books.length;ensureEchoReaderSamples();if(state.books.length>previousCount&&typeof recordReaderNotification==='function')recordReaderNotification('Two short EchoReader sample books are ready in your library.',{title:'Your EchoReader collection',kind:'update'})}const secure=location.hash.match(/^#(verify|reset)\?/);if(secure){document.querySelector('.app-shell').hidden=true;renderTokenPage(secure[1]);return}const openDialog=document.querySelector('#reader-dialog');if(readerRouted&&openDialog&&openDialog.open&&route()!=='read'){readerRouted=false;try{openDialog.close()}catch{}}nav();const page=route();document.querySelector('.app-shell').classList.toggle('is-admin',page==='admin');if(page==='admin')document.querySelector('#global-search').value='';const view=document.querySelector('#view');const q=document.querySelector('#global-search').value.trim().toLowerCase();if(q){view.innerHTML=searchPage(q);renderAvatar();if(typeof mountLibraryActions==='function')mountLibraryActions();if(typeof mountReaderNotifications==='function')mountReaderNotifications();return}const renders={home:homePage,books:booksPage,plans:plansPage,pricing:pricingPage,discover:discoverPage,you:youPage,read:readerRoute,admin:adminPage};view.innerHTML=(renders[page]||homePage)();if(page==='pricing'&&typeof window.mountMembershipPage==='function')setTimeout(function(){window.mountMembershipPage()},0);if(page==='admin')mountAdminFeaturePanels();else if(currentUser&&!userCan('platform.sync'))view.insertAdjacentHTML('afterbegin','<div class="account-restriction-banner" role="status">This account has restricted, read-only access. Contact support if you need more permissions.</div>');renderAvatar();renderPlayer();if(typeof mountLibraryActions==='function')mountLibraryActions();if(typeof mountReaderNotifications==='function')mountReaderNotifications();mountUserNotifications();mountUiSoundSettings();if(typeof mountReaderAppearance==='function')mountReaderAppearance();if(typeof mountReaderTour==='function')mountReaderTour();if(page==='read'){readerRouted=true;openReader(decodeURIComponent(location.hash.split('/')[1]||''))};if(page==='admin')loadAdminDashboard(adminCurrentPage);}
 function readerRoute(){return '<div class="page"><div class="empty">Opening your reader…</div></div>'}
 function heading(kicker,title,sub=''){return `<div class="eyebrow">${kicker}</div><h1>${title}</h1>${sub?`<p class="subtle">${sub}</p>`:''}`}
 function greeting(date=new Date()){const h=date.getHours();return h<12?'Good morning':h<18?'Good afternoon':'Good evening'}
@@ -236,9 +237,7 @@ document.addEventListener('click',event=>{
   const plan=state.plans.find(item=>item.id===trigger.dataset.logReadingDay);if(!plan)return;const progress=readingPlanProgress(plan),date=readingLocalDate(),dates=Array.isArray(plan.completedDates)?plan.completedDates:[],index=dates.indexOf(date);if(index>=0){dates.splice(index,1);plan.done=Math.max(0,progress.done-1);plan.completedDates=dates;save();render();notify('Today’s reading day was undone.');return}if(progress.complete)return;plan.completedDates=[...dates,date];plan.done=progress.done+1;save();render();if(plan.done>=progress.days)celebratePlan(plan.title);else notify('One more day with a story. Your progress is saved.');
 });
 document.addEventListener('submit',event=>{const form=event.target;if(!form.matches('[data-reading-plan-form]'))return;event.preventDefault();if(!canEditPersonalLibrary()||!form.reportValidity())return;const values=new FormData(form),title=String(values.get('title')||'').trim().slice(0,80),days=Number(values.get('days')),minutes=Number(values.get('minutes')),bookId=String(values.get('book')||'');if(!title||!Number.isInteger(days)||days<1||days>365||!Number.isInteger(minutes)||minutes<1||minutes>240)return;const book=personalLibraryBooks().find(item=>item.id===bookId);state.plans=Array.isArray(state.plans)?state.plans:[];state.plans.unshift({id:'p'+Date.now()+Math.random().toString(16).slice(2,6),title,detail:`${minutes} minutes on each reading day.`,days,minutes,done:0,tag:'YOUR PLAN',completedDates:[],...(book?{bookId:book.id}:{})});save();render();notify('Your reading plan is ready. Start whenever you are.');});
-const PLAN_TIERS=[{"key":"free","name":"EchoReader Free","price":"$0","period":"free forever","tag":"START HERE","note":"Everything you need to begin reading.","features":["Upload personal books.","Read PDF, EPUB and TXT books.","Basic reading customisation.","Reading progress tracking.","Bookmarks and highlights.","Basic text-to-speech."]},{"key":"plus","name":"EchoReader Plus","price":"$4.44","period":"per month","tag":"PREMIUM","note":"For readers who want more listening.","featured":true,"features":["Everything in Free.","Premium voice options.","More text-to-speech usage.","Advanced reading statistics."]},{"key":"pro_plus","name":"EchoReader Pro Plus","price":"$8.88","period":"per month","tag":"ASK ECHO INCLUDED","note":"Your AI reading companion, alongside your books.","features":["Everything in Plus.","Ask Echo AI reading assistant.","Book questions and word meanings.","Chapter recaps and reading guidance.","AI conversations within your usage allowance.","More premium voices.","Extended listening allowance."]}];
-function planRequest(key){const tier=PLAN_TIERS.find(p=>p.key===key);if(!tier)return;const current=currentUser?.echo_pro_plus?'pro_plus':currentUser?.echo_plus?'plus':'free';if(key===current){notify(`You are already on ${tier.name}.`);return}notify(`Request noted for ${tier.name}. Send us a message and we will confirm the change with you.`);try{openSupportCenter()}catch{}}
-function pricingPage(){const current=currentUser?.echo_pro_plus?'pro_plus':currentUser?.echo_plus?'plus':'free';return `<div class="page">${heading('MEMBERSHIP','Plans','Choose the reading room that fits you. Your books, bookmarks and progress stay with you on every plan.')}<div class="pricing-grid">${PLAN_TIERS.map(tier=>{const isCurrent=tier.key===current;return `<article class="pricing-card ${tier.featured?'featured':''}"><div class="pricing-top"><span class="tag">${esc(tier.tag)}</span></div><h2>${esc(tier.name)}</h2><div class="pricing-price"><strong>${esc(tier.price)}</strong><span>${esc(tier.period)}</span></div><p class="subtle pricing-note">${esc(tier.note)}</p><ul class="pricing-list">${tier.features.map(feature=>`<li>${esc(feature)}</li>`).join('')}</ul>${isCurrent?`<button class="btn pricing-cta" disabled>Your current plan</button>`:`<button class="btn ${tier.featured?'primary':''} pricing-cta" data-plan-request="${tier.key}">${tier.key==='free'?'Switch to Free':`Request ${esc(tier.name.replace('EchoReader ',''))}`}</button>`}</article>`}).join('')}</div><section class="section panel"><div class="section-head"><div><span class="eyebrow">GOOD TO KNOW</span><h3>Changing your plan</h3><div class="subtle">Plans are activated by the Echo Reader team, so nothing is charged automatically from the app. Request a plan and we will confirm the details with you first. You can move down to a smaller plan at any time and keep your library.</div></div></div></section><div class="page-foot">Questions about a plan? Message us from your inbox.</div></div>`}
+function pricingPage(){return `<div class="page" id="membership-page"><div class="empty">Loading membership…</div></div>`}
 const PERSONAL_LIBRARY_MOODS=['Atmospheric','Thoughtful','Restful','Mysterious','Hopeful'];
 let personalDiscover={query:'',mood:'All',status:'all'};
 function personalDiscoverResults(){const all=personalLibraryBooks(),query=personalDiscover.query.trim().toLocaleLowerCase();return all.filter(book=>{const progress=Math.max(0,Math.min(100,Number(book.progress)||0));return (personalDiscover.mood==='All'||book.mood===personalDiscover.mood)&&(personalDiscover.status==='all'||personalDiscover.status==='unread'&&progress===0||personalDiscover.status==='reading'&&progress>0&&progress<100||personalDiscover.status==='finished'&&progress===100||personalDiscover.status==='saved'&&state.favorites.includes(book.id))&&(!query||[book.title,book.author,book.genre,book.mood].filter(Boolean).join(' ').toLocaleLowerCase().includes(query))})}
@@ -253,7 +252,42 @@ function renderPersonalDiscover(preserveSearch=false){const input=document.query
 document.addEventListener('click',event=>{const trigger=event.target.closest('[data-personal-library-mood],[data-personal-library-reset]');if(!trigger)return;if(trigger.hasAttribute('data-personal-library-reset'))personalDiscover={query:'',mood:'All',status:'all'};else personalDiscover.mood=trigger.dataset.personalLibraryMood;renderPersonalDiscover();});
 document.addEventListener('input',event=>{if(!event.target.matches('[data-personal-library-search]'))return;personalDiscover.query=event.target.value;renderPersonalDiscover(true)});
 document.addEventListener('change',event=>{if(event.target.matches('[data-personal-library-status]')){personalDiscover.status=event.target.value;renderPersonalDiscover();return}if(!event.target.matches('[data-personal-book-mood]'))return;if(!canEditPersonalLibrary()){renderPersonalDiscover();return}const book=personalLibraryBooks().find(item=>item.id===event.target.dataset.personalBookMood);if(!book)return;const mood=event.target.value;if(mood&&!PERSONAL_LIBRARY_MOODS.includes(mood))return;book.mood=mood;save();renderPersonalDiscover();notify(mood?`Mood set to ${mood}.`:'Mood label removed.');});
-function youPage(){const readingTime=typeof window.formatReadingTime==='function'?window.formatReadingTime(state.minutes):Math.floor(Number(state.minutes)||0)+'m';const initial=esc(state.name.trim()[0]?.toUpperCase()||'E');return `<div class="page">${heading('YOUR ECHO READER','You','A little record of the stories you have spent time with.')}<section class="profile-hero"><div class="profile-mark ${state.avatar?'has-photo':''}">${state.avatar?`<img src="${esc(state.avatar)}" alt="${esc(state.name)} profile picture">`:initial}</div><div style="flex:1"><span class="eyebrow">YOUR READING ROOM</span><h2 style="margin:4px 0">${esc(state.name)}</h2><div class="profile-actions"><button class="muted-link" data-avatar-upload>${state.avatar?'Change profile picture':'Upload profile picture'}</button>${state.avatar?'<button class="muted-link" data-remove-avatar>Remove picture</button>':''}<button class="muted-link" data-rename>Change display name</button></div></div><div class="account-card"><span class="tag">${currentUser?.echo_pro_plus?'ECHO READER PRO PLUS':currentUser?.echo_plus?'ECHO PLUS':'ACCOUNT'}</span><div class="subtle">${esc(currentUser?.email||'')}</div>${currentUser?.is_admin?'<a class="muted-link" href="#admin">Admin dashboard</a>':''}<a class="muted-link" href="#pricing">Plans &amp; pricing</a><button class="muted-link" data-logout>Log out</button><button class="muted-link" data-open-inbox>Inbox</button></div></section><section class="section grid cards"><div class="metric"><strong data-reading-time>${readingTime}</strong><span>TIME WITH STORIES</span></div><div class="metric"><strong>${state.sessions}</strong><span>READING SESSIONS</span></div><div class="metric"><strong>${state.books.length}</strong><span>BOOKS ON YOUR SHELF</span></div></section><section class="section panel"><div class="section-head"><div><h3>Messages &amp; support</h3><div class="subtle" style="font-size:12px">Admins can see account activity and book titles for support. Book text and profile photos stay private.</div></div><button class="btn small" data-open-inbox>Open inbox</button></div></section><section class="section panel"><div class="section-head"><h3>Preferences</h3></div><div class="split"><div><strong>Speech speed</strong><div class="subtle" style="font-size:12px">Used by the built-in read aloud voice</div></div><select id="speed-setting" aria-label="Speech speed">${[0.75,0.9,1,1.1,1.25,1.5].map(x=>`<option value="${x}" ${state.speed===x?'selected':''}>${x}×</option>`).join('')}</select></div><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><div class="split"><div><strong>Reading voice</strong><div class="subtle" style="font-size:12px">The voice your device uses for read aloud</div></div><select id="voice-setting" aria-label="Reading voice">${voiceOptions()}</select></div><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><div class="split"><div><strong>Your account</strong><div class="subtle" style="font-size:12px">Your books and plans sync with your Echo Reader account.</div></div><button class="btn small" data-export>Export library</button></div></section><div class="page-foot">Your Echo Reader account keeps your library with you.</div></div>`}
+function googleAccountControl(){return ''}
+function youPage(){
+ const readingTime=typeof window.formatReadingTime==='function'?window.formatReadingTime(state.minutes):Math.floor(Number(state.minutes)||0)+'m';
+ const initial=esc(state.name.trim()[0]?.toUpperCase()||'E');
+ const membership=(currentUser?.plan_name||(currentUser?.echo_pro_plus?'EchoReader Pro Plus':currentUser?.echo_plus?'EchoReader Plus':'EchoReader Free')).toUpperCase();
+ return `<div class="page profile-page">${heading('YOUR ECHO READER','Your profile','Your reading life, preferences and account details.')}
+  <section class="profile-hero">
+   <div class="profile-identity">
+    <div class="profile-mark ${state.avatar?'has-photo':''}">${state.avatar?`<img src="${esc(state.avatar)}" alt="${esc(state.name)} profile picture">`:initial}</div>
+    <div class="profile-copy"><span class="eyebrow">YOUR READING ROOM</span><h2>${esc(state.name)}</h2><p>${esc(currentUser?.email||'Your personal reading space')}</p>
+     <div class="profile-actions"><button class="muted-link" data-avatar-upload>${state.avatar?'Change profile picture':'Upload profile picture'}</button>${state.avatar?'<button class="muted-link" data-remove-avatar>Remove picture</button>':''}<button class="muted-link" data-rename>Change display name</button></div>
+    </div>
+   </div>
+   <div class="account-card">
+    <span class="eyebrow">ACCOUNT</span><span class="tag">${membership}</span>
+    ${currentUser?.email?`<span class="account-email">${esc(currentUser.email)}</span>`:'<span class="account-email">Saved on this device</span>'}
+    <div class="account-links">${currentUser?.is_admin?'<a class="muted-link" href="#admin">Admin dashboard</a>':''}<a class="muted-link" href="#pricing">Plans &amp; pricing</a>${googleAccountControl()}<button class="muted-link" data-open-inbox>Inbox &amp; support</button></div>
+   </div>
+  </section>
+  <section class="section grid cards profile-stats" aria-label="Your reading activity">
+   <div class="metric"><span class="metric-icon">${uiIcon('clock',18)}</span><strong data-reading-time>${readingTime}</strong><span>TIME WITH STORIES</span></div>
+   <div class="metric"><span class="metric-icon">${uiIcon('headphones',18)}</span><strong>${state.sessions}</strong><span>READING SESSIONS</span></div>
+   <div class="metric"><span class="metric-icon">${uiIcon('library',18)}</span><strong>${state.books.length}</strong><span>BOOKS ON YOUR SHELF</span></div>
+  </section>
+  <section class="section panel profile-settings">
+   <div class="profile-section-heading"><div><span class="eyebrow">MAKE IT YOURS</span><h3>Reading preferences</h3></div><p>Your choices are saved automatically.</p></div>
+   <div class="profile-setting-row"><div><strong>Speech speed</strong><span>Set the pace for read-aloud narration.</span></div><label class="profile-setting-control" for="speed-setting"><span class="sr-only">Speech speed</span><select id="speed-setting" aria-label="Speech speed">${[0.75,0.9,1,1.1,1.25,1.5].map(x=>`<option value="${x}" ${state.speed===x?'selected':''}>${x}×</option>`).join('')}</select></label></div>
+   <div class="profile-setting-row"><div><strong>Reading voice</strong><span>Choose the voice your device uses for read aloud.</span></div><label class="profile-setting-control" for="voice-setting"><span class="sr-only">Reading voice</span><select id="voice-setting" aria-label="Reading voice">${voiceOptions()}</select></label></div>
+  </section>
+  <section class="section panel profile-support">
+   <div><span class="eyebrow">YOUR LIBRARY</span><h3>Take your books with you</h3><p>Keep a copy of your books and reading plans whenever you need one.</p></div><button class="btn small" data-export>${uiIcon('upload',16)} Export library</button>
+  </section>
+  ${currentUser?'<section class="section profile-signout"><div><strong>Sign out</strong><span>End your Echo Reader session on this device.</span></div><button class="btn profile-logout" type="button" data-logout>Log out</button></section>':''}
+  <div class="page-foot">Your account keeps your library and reading progress together.</div>
+ </div>`
+}
 function searchPage(q){const found=state.books.filter(b=>(b.title+' '+b.author+' '+b.genre+' '+b.tone).toLowerCase().includes(q));return `<div class="page">${heading('SEARCH','Results for “'+esc(q)+'”',`${found.length} ${found.length===1?'story':'stories'} in your local collection`)}<div class="grid books">${found.map(card).join('')}</div>${!found.length?`<div class="empty"><h3>No matching titles</h3><p>Try another title, author, or mood.</p></div>`:''}</div>`}
 function renderPlayer(){
  const el=document.querySelector('#player');
@@ -323,7 +357,17 @@ window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
 if('speechSynthesis'in window){loadVoices();window.speechSynthesis.onvoiceschanged=()=>{loadVoices();const sel=document.querySelector('#reader-voice')||document.querySelector('#voice-setting');if(sel&&!sel.dataset.touched){sel.innerHTML=voiceOptions()}if(state.player)renderPlayer()}}
 function renderAuth(mode='login',message=''){
   hideSplash();authMode=mode;const signup=mode==='signup';const view=document.querySelector('#auth-view');view.hidden=false;document.querySelector('.app-shell').hidden=true;if(typeof syncEchoAssistantAccess==='function')syncEchoAssistantAccess();
-  view.innerHTML=`<section class="auth-card"><a class="auth-brand" href="#"><img src="echo-reader-logo.jpeg?v=echo-reader-dashboard-4" alt=""><span>Echo Reader</span></a><div class="eyebrow">YOUR PERSONAL READING ROOM</div><h1>${signup?'Create your account':'Welcome back'}</h1><p class="subtle">${signup?'Sign up to keep your books and plans together.':'Log in to continue to your books and plans.'}</p><div class="auth-tabs"><button type="button" data-auth-mode="login" class="${!signup?'active':''}">Log in</button><button type="button" data-auth-mode="signup" class="${signup?'active':''}">Sign up</button></div><form id="auth-form" novalidate>${signup?`<label>Display name<input name="name" type="text" autocomplete="name" maxlength="80" required placeholder="Your name"></label>`:''}<label>Email address<input name="email" type="email" autocomplete="${signup?'email':'username'}" maxlength="254" required placeholder="you@example.com"></label><label>Password<input name="password" type="password" autocomplete="${signup?'new-password':'current-password'}" minlength="10" maxlength="72" required placeholder="At least 10 characters"></label><div class="auth-message" role="status" aria-live="polite">${esc(message)}</div><button class="btn primary auth-submit" type="submit">${signup?'Create account':'Log in'}</button></form><div class="auth-provider-divider" role="separator" aria-label="Or continue with"><span>or continue with</span></div><a class="auth-google" href="/api/google_auth.php?action=start"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#4285F4" d="M43.6 24.5c0-1.6-.1-3.1-.4-4.6H24v8.7h11c-.5 2.8-2.1 5.2-4.5 6.8v5.6h7.3c4.3-4 6.8-9.9 6.8-16.5z"/><path fill="#34A853" d="M24 44c5.9 0 10.8-2 14.4-5.3L31 33.1c-2 1.3-4.4 2-7 2-5.4 0-10-3.6-11.6-8.5H4.9v5.7C8.5 39.2 15.7 44 24 44z"/><path fill="#FBBC05" d="M12.4 26.6c-.4-1.3-.7-2.7-.7-4.1s.2-2.8.7-4.1v-5.7H4.9C3.4 15.6 2.5 19 2.5 22.5s.9 6.9 2.4 9.9l7.5-5.8z"/><path fill="#EA4335" d="M24 10.1c3.2 0 6 1.1 8.2 3.3l6.2-6.2C34.8 3.8 29.9 1 24 1 15.7 1 8.5 5.8 4.9 12.6l7.5 5.7c1.6-4.8 6.2-8.2 11.6-8.2z"/></svg><span>Continue with Google</span></a><div class="auth-recovery-links"><button type="button" data-auth-route="recover">Forgot password?</button><button type="button" data-auth-route="recover">Didn't get the verification email?</button></div><p class="auth-privacy">Admins can see your email, book titles and progress, Echo Plus status, recent usage and support messages. Book text and profile photos are not shown.</p></section>`
+  view.innerHTML=`<section class="auth-card"><a class="auth-brand" href="#"><img src="echo-reader-logo.jpeg?v=echo-reader-dashboard-4" alt=""><span>Echo Reader</span></a><div class="eyebrow">YOUR PERSONAL READING ROOM</div><h1>${signup?'Create your account':'Welcome back'}</h1><p class="subtle">${signup?'Sign up to keep your books and plans together.':'Log in to continue to your books and plans.'}</p><div class="auth-tabs"><button type="button" data-auth-mode="login" class="${!signup?'active':''}">Log in</button><button type="button" data-auth-mode="signup" class="${signup?'active':''}">Sign up</button></div><form id="auth-form" novalidate>${signup?`<label>Display name<input name="name" type="text" autocomplete="name" maxlength="80" required placeholder="Your name"></label>`:''}<label>Email address<input name="email" type="email" autocomplete="${signup?'email':'username'}" maxlength="254" required placeholder="you@example.com"></label><label>Password<span class="auth-pw"><input name="password" type="password" autocomplete="${signup?'new-password':'current-password'}" minlength="10" maxlength="72" required placeholder="At least 10 characters"><button type="button" class="auth-pw-toggle" data-pw-toggle aria-label="Show password" aria-pressed="false">Show</button></span></label><div class="auth-message" role="status" aria-live="polite">${esc(message)}</div><label class="auth-agree"><input type="checkbox" data-auth-agree><span>I agree to the <button type="button" data-legal-doc="terms">Terms &amp; Conditions</button> and <button type="button" data-legal-doc="privacy">Privacy Policy</button>.</span></label><button class="btn primary auth-submit" type="submit" disabled>${signup?'Create account':'Log in'}</button></form><div class="auth-recovery-links"><button type="button" data-auth-route="recover">Forgot password?</button><button type="button" data-auth-route="recover">Didn't get the verification email?</button></div><p class="auth-privacy">Admins can see your email, book titles and progress, Echo Plus status, recent usage and support messages. Book text and profile photos are not shown.</p><div class="auth-legal"><button type="button" data-legal-doc="terms">Terms &amp; Conditions</button><span aria-hidden="true">&#183;</span><button type="button" data-legal-doc="privacy">Privacy Policy</button></div></section>`;
+  refreshGoogleAuthAvailability();
+}
+function applyGoogleAuthStatus(){
+  document.querySelectorAll('[data-google-auth],[data-google-link]').forEach(link=>{const available=googleAuthStatus==='available';link.classList.toggle('is-unavailable',!available);link.classList.toggle('is-checking',googleAuthStatus==='checking');link.setAttribute('aria-disabled',String(!available));const label=link.querySelector('span');if(label&&link.matches('[data-google-auth]'))label.textContent=available?'Continue with Google':googleAuthStatus==='checking'?'Checking Google sign-in…':'Google sign-in is available on the hosted app';});
+}
+async function refreshGoogleAuthAvailability(force=false){
+  if(!force&&googleAuthStatusPromise){applyGoogleAuthStatus();return googleAuthStatusPromise}
+  googleAuthStatus='checking';applyGoogleAuthStatus();
+  googleAuthStatusPromise=(async()=>{try{const response=await fetch('/api/google_auth.php?action=status',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});let data={};try{data=await response.json()}catch{}googleAuthStatus=response.ok&&data.available===true?'available':'unavailable'}catch{googleAuthStatus='unavailable'}applyGoogleAuthStatus();return googleAuthStatus==='available'})();
+  return googleAuthStatusPromise;
 }
 function renderRecoveryPage(){
   hideSplash();
@@ -335,28 +379,45 @@ function renderTokenPage(mode){
   const view=document.querySelector('#auth-view');view.hidden=false;document.querySelector('.app-shell').hidden=true;
   const token=new URLSearchParams((location.hash.split('?')[1]||'')).get('token')||'';
   const verify=mode==='verify';
-  view.innerHTML='<section class="auth-card"><a class="auth-brand" href="#"><img src="echo-reader-logo.jpeg?v=echo-reader-dashboard-4" alt=""><span>Echo Reader</span></a><div class="eyebrow">SECURE ACCOUNT LINK</div><h1>'+(verify?'Verify your email':'Choose a new password')+'</h1><p class="subtle">'+(verify?'Confirm this email address to finish the account change.':'This one-time link expires after 60 minutes.')+'</p><form data-token-form="'+(verify?'verify_email':'complete_reset')+'">'+(verify?'':'<label>New password<input type="password" name="password" minlength="10" maxlength="72" autocomplete="new-password" required></label>')+'<input type="hidden" name="token" value="'+esc(token)+'"><p class="auth-message" data-token-message role="status" aria-live="polite"></p><button class="btn primary" type="submit">'+(verify?'Confirm email':'Reset password')+'</button></form><button class="btn ghost" type="button" data-auth-route="login">Back to login</button></section>'
+  view.innerHTML='<section class="auth-card"><a class="auth-brand" href="#"><img src="echo-reader-logo.jpeg?v=echo-reader-dashboard-4" alt=""><span>Echo Reader</span></a><div class="eyebrow">SECURE ACCOUNT LINK</div><h1>'+(verify?'Verify your email':'Choose a new password')+'</h1><p class="subtle">'+(verify?'Confirm this email address to finish the account change.':'This one-time link expires after 60 minutes.')+'</p><form data-token-form="'+(verify?'verify_email':'complete_reset')+'">'+(verify?'':'<label>New password<span class="auth-pw"><input type="password" name="password" minlength="10" maxlength="72" autocomplete="new-password" required><button type="button" class="auth-pw-toggle" data-pw-toggle aria-label="Show password" aria-pressed="false">Show</button></span></label>')+'<input type="hidden" name="token" value="'+esc(token)+'"><p class="auth-message" data-token-message role="status" aria-live="polite"></p><button class="btn primary" type="submit">'+(verify?'Confirm email':'Reset password')+'</button></form><button class="btn ghost" type="button" data-auth-route="login">Back to login</button></section>'
 }
 function renderForcedPasswordReset(){
   hideSplash();
   const view=document.querySelector('#auth-view');view.hidden=false;document.querySelector('.app-shell').hidden=true;
-  view.innerHTML='<section class="auth-card"><div class="eyebrow">SECURITY UPDATE REQUIRED</div><h1>Choose a new password</h1><p class="subtle">An administrator requires a password change before you can continue. Administrators can never see your password.</p><form data-token-form="complete_forced_reset"><label>New password<input type="password" name="password" minlength="10" maxlength="72" autocomplete="new-password" required></label><p class="auth-message" data-token-message role="status" aria-live="polite"></p><button class="btn primary" type="submit">Update password</button></form><button class="btn ghost" type="button" data-logout>Log out</button></section>'
+  view.innerHTML='<section class="auth-card"><div class="eyebrow">SECURITY UPDATE REQUIRED</div><h1>Choose a new password</h1><p class="subtle">An administrator requires a password change before you can continue. Administrators can never see your password.</p><form data-token-form="complete_forced_reset"><label>New password<span class="auth-pw"><input type="password" name="password" minlength="10" maxlength="72" autocomplete="new-password" required><button type="button" class="auth-pw-toggle" data-pw-toggle aria-label="Show password" aria-pressed="false">Show</button></span></label><p class="auth-message" data-token-message role="status" aria-live="polite"></p><button class="btn primary" type="submit">Update password</button></form><button class="btn ghost" type="button" data-logout>Log out</button></section>'
 }
 
 async function requestJSON(url,options={}){const headers={...(options.body?{'Content-Type':'application/json'}:{}),...(options.headers||{})};const response=await fetch(url,{credentials:'same-origin',...options,headers});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.error||'The request could not be completed.');return data}
 async function syncCloudNow(){if(!currentUser||!state)return;await requestJSON('/api/data.php',{method:'POST',body:JSON.stringify({state})})}
 function queueCloudSave(){if(currentUser&&!userCan('platform.sync'))return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncCloudNow().catch(()=>notify('Saved on this device. Account sync will retry when you are online.')),700)}
-async function openAccount(user,created=false){currentUser=user;if(typeof syncEchoAssistantAccess==='function')syncEchoAssistantAccess();if(user?.must_reset_password){renderForcedPasswordReset();return}let cloud=null;try{if(userCan('platform.read'))cloud=await requestJSON('/api/data.php')}catch{}const userKey=`${KEY}:user-${user.id}`,saved=localStorage.getItem(userKey),legacy=localStorage.getItem(KEY);if(cloud&&cloud.state&&Array.isArray(cloud.state.books)){state={...loadState(),...cloud.state,...readerThemeState(cloud.state)}}else if(saved){try{const savedState=JSON.parse(saved);state={...loadState(),...savedState,...readerThemeState(savedState)}}catch{state=loadState()}}else{state=loadState();if(!legacy||created)state.name=user.name||state.name}try{localStorage.setItem(userKey,JSON.stringify(state));if(legacy)localStorage.removeItem(KEY)}catch{}hideSplash();document.querySelector('#auth-view').hidden=true;document.querySelector('.app-shell').hidden=false;document.querySelector('#global-search').value='';render();dateClockTimer();trackActivity('app_open');if(!cloud?.state&&userCan('platform.sync'))try{await syncCloudNow()}catch{notify('Account is open. Cloud sync will retry when you are online.')}}
-async function startAuth(){if(location.hash.startsWith('#verify?')){renderTokenPage('verify');return}if(location.hash.startsWith('#reset?')){renderTokenPage('reset');return}if(location.hash==='#recover'||location.hash==='#recovery'){renderRecoveryPage();return}const googleError=new URLSearchParams(location.search).get('google_error');if(googleError){const messages={not_configured:'Google sign-in is not configured yet. Use email and password for now.',cancelled:'Google sign-in was cancelled.',failed:'Google sign-in could not be completed. Please try again.'};history.replaceState(null,'',location.pathname+location.hash);renderAuth('login',messages[googleError]||messages.failed);return}renderAuth('login','Checking your account…');try{const result=await requestJSON('/api/auth.php?action=me');if(result.user)await openAccount(result.user);else renderAuth('login')}catch{renderAuth('login','Account services could not be reached. Please refresh and try again.')}}
+async function openAccount(user,created=false){currentUser=user;if(typeof syncEchoAssistantAccess==='function')syncEchoAssistantAccess();if(user?.must_reset_password){renderForcedPasswordReset();return}let cloud=null;try{if(userCan('platform.read'))cloud=await requestJSON('/api/data.php')}catch{}const userKey=`${KEY}:user-${user.id}`,saved=localStorage.getItem(userKey),legacy=localStorage.getItem(KEY);if(cloud&&cloud.state&&Array.isArray(cloud.state.books)){state={...loadState(),...cloud.state,...readerThemeState(cloud.state)}}else if(saved){try{const savedState=JSON.parse(saved);state={...loadState(),...savedState,...readerThemeState(savedState)}}catch{state=loadState()}}else{state=loadState();if(!legacy||created)state.name=user.name||state.name}try{localStorage.setItem(userKey,JSON.stringify(state));if(legacy)localStorage.removeItem(KEY)}catch{}hideSplash();document.querySelector('#auth-view').hidden=true;document.querySelector('.app-shell').hidden=false;document.querySelector('#global-search').value='';render();refreshGoogleAuthAvailability();dateClockTimer();trackActivity('app_open');if(!cloud?.state&&userCan('platform.sync'))try{await syncCloudNow()}catch{notify('Account is open. Cloud sync will retry when you are online.')}}
+async function startAuth(){
+  if(location.hash.startsWith('#verify?')){renderTokenPage('verify');return}if(location.hash.startsWith('#reset?')){renderTokenPage('reset');return}if(location.hash==='#recover'||location.hash==='#recovery'){renderRecoveryPage();return}
+  const url=new URL(location.href),googleError=url.searchParams.get('google_error'),googleLinked=url.searchParams.get('google_linked')==='1';
+  const googleMessages={not_configured:'Google sign-in is not configured yet. Use email and password for now.',cancelled:'Google sign-in was cancelled.',account_link_required:'This email already has an Echo Reader account. Log in with your password, then choose Connect Google from your profile.',email_mismatch:'That Google account uses a different email address. Choose the Google account with the same email as your Echo Reader account.',account_unavailable:'This Echo Reader account is unavailable. Contact support for assistance.',failed:'Google sign-in could not be completed. Please try again.'};
+  if(googleError||googleLinked){url.searchParams.delete('google_error');url.searchParams.delete('google_linked');history.replaceState(null,'',url.pathname+(url.searchParams.toString()?`?${url.searchParams}`:'')+url.hash)}
+  renderAuth('login','Checking your account…');
+  try{const result=await requestJSON('/api/auth.php?action=me');if(result.user){await openAccount(result.user);if(googleLinked){currentUser.google_linked=true;if(location.hash!=='#you')location.hash='you';else render();notify('Your Google account is now connected.')}else if(googleError)notify(googleMessages[googleError]||googleMessages.failed)}else renderAuth('login',googleError?(googleMessages[googleError]||googleMessages.failed):googleLinked?'Google was connected, but your session expired. Please sign in again.':'')}
+  catch{renderAuth('login','Account services could not be reached. Please refresh and try again.')}
+}
 document.querySelector('#auth-view').addEventListener('click',e=>{
   const mode=e.target.closest('[data-auth-mode]');if(mode){renderAuth(mode.dataset.authMode);return}
   const route=e.target.closest('[data-auth-route]');if(route){if(route.dataset.authRoute==='recover')renderRecoveryPage();else renderAuth('login');return}
 });
+document.querySelector('#auth-view').addEventListener('change',e=>{
+  const box=e.target.closest('[data-auth-agree]');if(!box)return;
+  const button=box.closest('form')?.querySelector('[type="submit"]');if(button)button.disabled=!box.checked;
+});
+document.addEventListener('click',async e=>{const link=e.target.closest('[data-google-auth],[data-google-link]');if(!link||googleAuthStatus==='available')return;e.preventDefault();const available=await refreshGoogleAuthAvailability(true);if(available){location.assign(link.href);return}const message='Google sign-in is not available in this local preview. Open the hosted PHP app after its Google settings are added.';const status=document.querySelector('#auth-view .auth-message');if(status&&!document.querySelector('#auth-view')?.hidden)status.textContent=message;else notify(message)},true);
 document.querySelector('#auth-view').addEventListener('submit',async e=>{
   const form=e.target;
   if(form.id==='auth-form'){
-    e.preventDefault();const button=form.querySelector('[type="submit"]'),message=form.querySelector('.auth-message'),fields=new FormData(form),body={email:String(fields.get('email')||'').trim(),password:String(fields.get('password')||'')};
+    e.preventDefault();
+    const agreeBox=form.querySelector('[data-auth-agree]');
+    if(agreeBox&&!agreeBox.checked){const agreeMsg=form.querySelector('.auth-message');if(agreeMsg)agreeMsg.textContent='Tick the box to agree to the Terms & Conditions and Privacy Policy.';agreeBox.focus();return}
+const button=form.querySelector('[type="submit"]'),message=form.querySelector('.auth-message'),fields=new FormData(form),body={email:String(fields.get('email')||'').trim(),password:String(fields.get('password')||'')};
     if(authMode==='signup')body.name=String(fields.get('name')||'').trim();
+    body.agreed=true;
     button.disabled=true;message.textContent=authMode==='signup'?'Creating your account…':'Logging in…';
     try{const result=await requestJSON('/api/auth.php?action='+authMode,{method:'POST',body:JSON.stringify(body)});
       if(result.verification_required){message.textContent=result.message||'Check your email for a verification link.';button.disabled=false;return}
@@ -478,7 +539,7 @@ async function loadAdminDashboard(page=1){
       const verified=u.email_verified_at?'Verified':'Unverified',roleDisplay=(account.roles||[]).find(r=>r.role_key===u.role)?.display_name||u.role,search=esc((u.id+' '+u.name+' '+u.username+' '+u.email).toLowerCase());
       return '<article class="admin-user" role="listitem" data-user-search="'+search+'"><div class="admin-user-head"><div><strong>'+esc(u.name)+' <small>#'+Number(u.id)+'</small></strong><a href="mailto:'+esc(u.email)+'">'+esc(u.email)+'</a><span class="admin-username">@'+esc(u.username||'—')+'</span></div><span class="tag">'+esc(roleDisplay)+'</span></div><div class="admin-user-stats">'+adminStatusTag(u.account_status)+'<span>'+verified+'</span><span>Joined '+formatAdminDate(u.created_at)+'</span><span>Last login '+formatAdminDate(u.last_active_at)+'</span><span>'+Number(u.activity_30d||0)+' actions / 30d</span><span>'+Number(u.active_sessions||0)+' active sessions</span><span>Reset '+(u.force_password_reset?'required':'not required')+'</span></div><div class="admin-user-actions"><button class="btn small primary" data-admin-profile="'+Number(u.id)+'">View profile</button><button class="btn small" data-admin-message="'+Number(u.id)+'">Messages</button><button class="btn small" data-admin-plus="'+Number(u.id)+'" data-enabled="'+(!u.echo_plus)+'">'+(u.echo_plus?'Remove Echo Plus':'Grant Echo Plus')+'</button><button class="btn small" data-admin-quick="'+Number(u.id)+'" data-action="trigger_reset">Send reset link</button><button class="btn small" data-admin-quick="'+Number(u.id)+'" data-action="force_logout">Force logout</button>'+(Number(u.id)===Number(currentUser.id)?'<span class="subtle">Your administrator account</span>':'')+'</div></article>'
     }).join(''):'<div class="empty">No accounts match these filters.</div>';
-    if(adminCan('users.bulk'))usersNode.querySelectorAll('.admin-user').forEach(row=>{const id=row.querySelector('[data-admin-profile]')?.dataset.adminProfile;if(id&&!row.querySelector('[data-bulk-user]'))row.insertAdjacentHTML('afterbegin','<label class="admin-user-select" title="Select account"><input type="checkbox" data-bulk-user="'+Number(id)+'"><span class="admin-user-select-text">Select account</span></label>')});
+    if(adminCan('users.bulk'))usersNode.querySelectorAll('.admin-user').forEach(row=>{const id=row.querySelector('[data-admin-profile]')?.dataset.adminProfile;if(id&&!row.querySelector('[data-bulk-user]'))row.insertAdjacentHTML('afterbegin','<label class="admin-user-select"><input type="checkbox" data-bulk-user="'+Number(id)+'"> Select account</label>')});
     applyAdminPermissionVisibility(usersNode);updateAdminSelectionCount();
     document.querySelector('#admin-pages').innerHTML=account.pages>1?'<button class="btn small" data-admin-page="'+Math.max(1,page-1)+'" '+(page<=1?'disabled':'')+'>Previous</button><span>Page '+account.page+' of '+account.pages+' · '+account.total+' accounts</span><button class="btn small" data-admin-page="'+Math.min(account.pages,page+1)+'" '+(page>=account.pages?'disabled':'')+'>Next</button>':'<span>'+account.total+' accounts</span>';
     const feed=document.querySelector('#admin-notifications'),support=document.querySelector('#admin-support-list'),items=legacy.feed||[];
@@ -490,7 +551,7 @@ async function loadAdminDashboard(page=1){
 }
 async function adminStepUp(){
   const dialog=document.createElement('dialog');dialog.className='admin-stepup-dialog';
-  dialog.innerHTML='<form class="admin-stepup-form"><h2>Verify administrator</h2><p>Re-enter your administrator password to authorize this sensitive action.</p><label>Password<input type="password" name="password" autocomplete="current-password" required></label><p class="auth-message" data-stepup-message></p><div><button class="btn" type="button" data-stepup-cancel>Cancel</button><button class="btn primary" type="submit">Verify</button></div></form>';
+  dialog.innerHTML='<form class="admin-stepup-form"><h2>Verify administrator</h2><p>Re-enter your administrator password to authorize this sensitive action.</p><label>Password<span class="auth-pw"><input type="password" name="password" autocomplete="current-password" required><button type="button" class="auth-pw-toggle" data-pw-toggle aria-label="Show password" aria-pressed="false">Show</button></span></label><p class="auth-message" data-stepup-message></p><div><button class="btn" type="button" data-stepup-cancel>Cancel</button><button class="btn primary" type="submit">Verify</button></div></form>';
   document.body.append(dialog);dialog.showModal();
   return await new Promise(resolve=>{
     const finish=value=>{dialog.close();dialog.remove();resolve(value)};
@@ -530,9 +591,27 @@ async function loadEmailCenter(){
 
 function adminProfileTable(rows,renderRow,empty){return rows?.length?'<div class="admin-detail-list">'+rows.map(renderRow).join('')+'</div>':'<div class="empty">'+empty+'</div>'}
 function renderAdminProfile(profile,tab='overview'){
-  const u=profile.user,tabs=[['overview','Overview'],['personal','Personal Information'],['security','Account Security'],['login_history','Login History'],['activity_history','Activity History'],['support_history','Support History'],['admin_notes','Administrative Notes'],['account_changes','Account Changes']];
+  const u=profile.user,tabs=[['overview','Overview'],['usage','Usage'],['personal','Personal Information'],['security','Account Security'],['login_history','Login History'],['activity_history','Activity History'],['support_history','Support History'],['admin_notes','Administrative Notes'],['account_changes','Account Changes']];
   let content='';
   if(tab==='overview')content='<div class="admin-profile-grid"><article><small>ACCOUNT ID</small><strong>#'+Number(u.id)+'</strong></article><article><small>ROLE</small><strong>'+esc(u.role)+'</strong></article><article><small>STATUS</small>'+adminStatusTag(u.account_status)+'</article><article><small>EMAIL</small><strong>'+esc(u.email)+'</strong><span>'+(u.email_verified_at?'Verified':'Unverified')+'</span></article><article><small>REGISTERED</small><strong>'+formatAdminDate(u.created_at)+'</strong></article><article><small>LAST LOGIN</small><strong>'+formatAdminDate(u.last_active_at)+'</strong></article><article><small>LOGIN COUNT</small><strong>'+Number(u.login_count)+'</strong></article><article><small>LIVE SESSIONS</small><strong>'+profile.active_sessions.length+'</strong></article></div>';
+  if(tab==='usage'){
+    const us=profile.usage;
+    if(!us)content='<div class="empty">Usage is not available. You need the AI usage permission to see it.</div>';
+    else{
+      const tt=us.all_time||{},mo=us.this_month||{},pl=us.plan||{},pt=pl.tts||{},pa=pl.ai||{},fmt=n=>Number(n||0).toLocaleString('en-US');
+      content='<div class="admin-profile-grid">'
+        +'<article><small>VOICE CHARACTERS USED (SO FAR)</small><strong>'+fmt(tt.characters)+'</strong><span>'+fmt(tt.requests)+' voice requests</span></article>'
+        +'<article><small>AI TOKENS USED (SO FAR)</small><strong>'+fmt(tt.tokens)+'</strong><span>Ask Echo assistant</span></article>'
+        +'<article><small>ESTIMATED COST (SO FAR)</small><strong>$'+Number(tt.cost_usd||0).toFixed(4)+'</strong><span>our own record</span></article>'
+        +'<article><small>LAST USED</small><strong>'+formatAdminDate(tt.last_used)+'</strong><span>First used: '+formatAdminDate(tt.first_used)+'</span></article>'
+        +'</div><h3>This month on the '+esc(pl.plan_key||'free')+' plan</h3><div class="admin-profile-grid">'
+        +'<article><small>VOICE CHARACTERS THIS MONTH</small><strong>'+fmt(mo.characters)+' of '+fmt(pt.limit)+'</strong><span>'+fmt(pt.remaining)+' left this month</span></article>'
+        +'<article><small>AI TOKENS THIS MONTH</small><strong>'+fmt(mo.tokens)+' of '+fmt(pa.limit)+'</strong><span>'+fmt(pa.remaining)+' left this month</span></article>'
+        +'<article><small>REQUESTS THIS MONTH</small><strong>'+fmt(mo.requests)+'</strong><span>Cost $'+Number(mo.cost_usd||0).toFixed(4)+'</span></article>'
+        +'<article><small>ALLOWANCE RESETS</small><strong>'+(pt.resets_at?formatAdminDate(pt.resets_at):'—')+'</strong><span>Monthly allowance</span></article>'
+        +'</div>';
+    }
+  }
   if(tab==='personal')content='<form class="admin-edit-form" data-admin-profile-form><label>Display name<input name="name" value="'+esc(u.name)+'" maxlength="80" required></label><label>Username<input name="username" value="'+esc(u.username||'')+'" pattern="[A-Za-z0-9_]{3,40}" required></label><div class="admin-form-wide"><small>Registered email</small><strong>'+esc(u.email)+'</strong><span>Email changes remain pending until the new address is verified.</span></div><button class="btn primary" type="submit">Save personal information</button><button class="btn" type="button" data-admin-profile-action="change_email">Change registered email</button></form><div class="admin-profile-grid"><article><small>PENDING EMAIL</small><strong>'+esc(u.pending_email||'None')+'</strong></article><article><small>EMAIL VERIFIED</small><strong>'+(u.email_verified_at?'Yes':'No')+'</strong></article></div>';
   if(tab==='security')content='<div class="admin-profile-grid"><article><small>ACCOUNT STATUS</small>'+adminStatusTag(u.account_status)+'</article><article><small>EMAIL VERIFICATION</small><strong>'+(u.email_verified_at?'Verified':'Unverified')+'</strong></article><article><small>PASSWORD RESET</small><strong>'+(u.force_password_reset?'Required at next login':'Not required')+'</strong></article><article><small>ACTIVE SESSIONS</small><strong>'+profile.active_sessions.length+'</strong></article><article><small>PENDING EMAIL</small><strong>'+esc(u.pending_email||'None')+'</strong></article></div><div class="admin-security-actions"><button class="btn" data-admin-profile-action="trigger_reset">Send password reset email</button><button class="btn" data-admin-profile-action="force_reset">Require password reset</button><button class="btn" data-admin-profile-action="resend_verification">Resend verification email</button><button class="btn" data-admin-profile-action="manual_verify">Verify email with documented proof</button><button class="btn" data-admin-profile-action="force_logout">Force logout from all devices</button><button class="btn" data-admin-profile-action="unlock">Unlock after security lockout</button><button class="btn" data-admin-set-status="active">Reactivate / unsuspend</button><button class="btn" data-admin-set-status="suspended">Suspend account</button><button class="btn" data-admin-set-status="deactivated">Deactivate account</button><button class="btn danger" data-admin-profile-action="delete_user">Permanently delete account</button></div>';
   if(tab==='login_history')content=adminProfileTable(profile.login_history,x=>'<article><strong>'+(x.succeeded?'Successful sign-in':'Failed sign-in')+'</strong><span>'+formatAdminDate(x.created_at)+'</span><small>'+esc(x.user_agent||'Unknown device')+' · network hash '+esc((x.ip_hash||'unknown').slice(0,12))+'</small></article>','No login history is recorded yet.');
@@ -691,3 +770,145 @@ document.querySelector('#file-picker').addEventListener('change',async e=>{
   render();
   if(added){notify(`${added===1?'Your book is':'Your books are'} ready on the Your Books shelf.`);if(window.readerMotion&&typeof window.readerMotion.importSucceeded==='function')window.readerMotion.importSucceeded(added)}
 },true);
+
+/* Show or hide a typed password so people can check it before they log in. */
+document.addEventListener('click', function (event) {
+  var button = event.target && event.target.closest ? event.target.closest('[data-pw-toggle]') : null;
+  if (!button) return;
+  var box = button.parentNode;
+  var input = box && box.querySelector ? box.querySelector('input') : null;
+  if (!input) return;
+  var show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  button.textContent = show ? 'Hide' : 'Show';
+  button.setAttribute('aria-pressed', show ? 'true' : 'false');
+  button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  try { input.focus(); input.setSelectionRange(input.value.length, input.value.length); } catch (error) {}
+});
+
+/* Terms & Conditions and Privacy Policy, opened from the login and sign-up card. */
+(function () {
+  'use strict';
+  var DOCS = {
+    terms: {
+      title: 'Terms & Conditions',
+      html: '' +
+        '<h3>1. About these terms</h3>' +
+        '<p>These terms cover your use of Echo Reader. Echo Reader is a reading and listening app and website. The app and the website run in South Africa. By making an account, you agree to these terms.</p>' +
+        '<h3>2. Your account</h3>' +
+        '<ul>' +
+        '<li>Give true details when you sign up.</li>' +
+        '<li>Keep your password private. You are responsible for what happens under your account.</li>' +
+        '<li>One account is for one person. Do not share your login.</li>' +
+        '<li>You can change or delete your account at any time.</li>' +
+        '</ul>' +
+        '<h3>3. Your reading material</h3>' +
+        '<p>The books and text you upload stay yours. Upload only material you have the right to use. We store and read your text only to give you the service, such as showing it and reading it aloud.</p>' +
+        '<h3>4. Memberships and billing</h3>' +
+        '<p>EchoReader offers EchoReader Free, EchoReader Plus and EchoReader Pro Plus. Free costs nothing. Plus and Pro Plus are paid monthly subscriptions. The price of each plan is shown on the Plans page and in the store before you buy.</p>' +
+        '<ul>' +
+        '<li>Paid plans renew each month until you cancel. We show you the price and billing period before you agree.</li>' +
+        '<li>You can cancel at any time. After you cancel, you keep access until the end of the period you already paid for, or longer if the law or the store rules require it.</li>' +
+        '<li>If you buy a plan in the Google Play Store or the Apple App Store, that store handles payment, renewal, cancellation and refunds under its own rules. You manage or cancel the subscription in that store account.</li>' +
+        '<li>On the website, an approved payment provider handles the payment. EchoReader does not see or store your full card details.</li>' +
+        '<li>If a payment is declined, we may keep the plan active for a short grace period. Fix the payment in the store or payment portal to keep access.</li>' +
+        '<li>Cloud narration and Ask Echo have monthly usage allowances shown on the Plans page. Unused allowance does not carry over. When cloud narration is unavailable or used up, EchoReader uses your device voice.</li>' +
+        '<li>A cancelled subscription follows the paid-through date confirmed by the payment provider. Upgrades and downgrades follow the rules of the channel where you bought the plan.</li>' +
+        '<li>Refunds and cancellation rights follow South African consumer law, including the Consumer Protection Act 68 of 2008, and the rules of the store you bought from.</li>' +
+        '<li>An administrator may give you a plan by hand for a limited period. It can also be removed by hand.</li>' +
+        '</ul>' +
+        '<p>Questions about a plan or a payment? Email <a href="mailto:info@echoreadermobile.co.za">info@echoreadermobile.co.za</a>.</p>' +
+        '<h3>5. Fair use</h3>' +
+        '<p>Do not use Echo Reader to:</p>' +
+        '<ul>' +
+        '<li>break the law, or upload illegal or harmful material;</li>' +
+        '<li>attack, break into or overload the service;</li>' +
+        '<li>copy, scrape or resell other people\'s content;</li>' +
+        '<li>send spam or abuse to other users.</li>' +
+        '</ul>' +
+        '<h3>6. Voice and audio</h3>' +
+        '<p>The spoken audio is made by a text-to-speech service. It can make mistakes. It is not a human reading and should not be used where a mistake could cause harm.</p>' +
+        '<h3>7. Ending use</h3>' +
+        '<p>You may stop using Echo Reader at any time. We may pause or close an account that breaks these terms.</p>' +
+        '<h3>8. Availability</h3>' +
+        '<p>We try to keep the service running, but we do not promise it is always online. Features may change or be removed.</p>' +
+        '<h3>9. Liability</h3>' +
+        '<p>The service is provided as it is. We are not liable for indirect loss or for lost data. Nothing in these terms limits your rights under South African consumer law.</p>' +
+        '<h3>10. Changes to these terms</h3>' +
+        '<p>We may update these terms. The newest version is always on this page. If the change is important, we will show a notice in the app.</p>' +
+        '<h3>11. Law and contact</h3>' +
+        '<p>These terms follow the law of South Africa. Questions? Email <a href="mailto:info@echoreadermobile.co.za">info@echoreadermobile.co.za</a>.</p>'
+    },
+    privacy: {
+      title: 'Privacy Policy',
+      html: '' +
+        '<h3>1. Who we are</h3>' +
+        '<p>Echo Reader is a reading and listening app and website. We run it in South Africa. We handle your personal information under the Protection of Personal Information Act (POPIA).</p>' +
+        '<h3>2. What we collect</h3>' +
+        '<ul>' +
+        '<li>Account details: display name, email address, username and your password. We store the password only as a one-way hash, so no one can read it.</li>' +
+        '<li>Your library: book titles, reading progress and reading plans.</li>' +
+        '<li>Usage: sign-in times, recent actions and active sessions.</li>' +
+        '<li>Support messages you send to us.</li>' +
+        '<li>Optional profile photo.</li>' +
+        '<li>Membership details: your plan, payment status, store or payment reference and dates. We do not store full card details.</li>' +
+        '</ul>' +
+        '<h3>3. What we do not show</h3>' +
+        '<p>Administrators can see your email, book titles and progress, membership status, recent usage and support messages. They cannot see your book text, your profile photo or your card details. We do not sell your personal information.</p>' +
+        '<h3>4. Why we use it</h3>' +
+        '<ul>' +
+        '<li>To give you the service and keep your library in place.</li>' +
+        '<li>To keep accounts safe and to stop abuse.</li>' +
+        '<li>To answer your support messages.</li>' +
+        '<li>To show your progress and your reading plans.</li>' +
+        '<li>To run memberships, usage allowances, billing, refunds and account recovery.</li>' +
+        '</ul>' +
+        '<h3>5. Who else sees it</h3>' +
+        '<p>Our hosting provider stores the app and the database. Google Cloud text-to-speech reads your text aloud, so short pieces of text pass through that service to make the audio. When you buy or renew a paid plan, the payment provider or app store handles the payment and shares only the payment status, reference, amount, plan and account link with us. We do not receive or store your full card details. These providers may process the information only to give that service.</p>' +
+        '<h3>6. Emails</h3>' +
+        '<p>We send account emails, such as verification and password reset links. We do not send marketing email without your consent.</p>' +
+        '<h3>7. How we keep it safe</h3>' +
+        '<p>We use HTTPS for all traffic, one-way password hashes and limited administrator access. No system is fully safe, but we take these steps to protect your information.</p>' +
+        '<h3>8. How long we keep it</h3>' +
+        '<p>We keep your information while your account is open. When you delete your account, we remove your personal information, unless the law says we must keep it.</p>' +
+        '<h3>9. Your rights</h3>' +
+        '<p>You may ask for a copy of your information, ask us to correct it, ask us to delete it, or object to how we use it. Email <a href="mailto:info@echoreadermobile.co.za">info@echoreadermobile.co.za</a> and we will help. You can manage or cancel a paid plan in the store or payment portal where you bought it, and you can ask us to delete your account at any time.</p>' +
+        '<h3>10. Children</h3>' +
+        '<p>You must be 13 or older to make an account. If you are younger, ask a parent or guardian to agree first.</p>' +
+        '<h3>11. Cookies and storage</h3>' +
+        '<p>We use a session cookie to keep you signed in, and your browser storage for settings such as your colour theme. We do not use advertising trackers.</p>' +
+        '<h3>12. Changes and contact</h3>' +
+        '<p>If this policy changes, the newest version is on this page. Questions? Email <a href="mailto:info@echoreadermobile.co.za">info@echoreadermobile.co.za</a>.</p>'
+    }
+  };
+  var dialog = null;
+
+  function build() {
+    if (dialog) return dialog;
+    dialog = document.createElement('dialog');
+    dialog.id = 'auth-legal-dialog';
+    dialog.className = 'legal-dialog';
+    dialog.setAttribute('aria-labelledby', 'legal-title');
+    dialog.innerHTML = '<div class="legal-sheet"><div class="legal-head"><h2 id="legal-title">Terms</h2><button type="button" class="legal-close" data-legal-close aria-label="Close">Close</button></div><div class="legal-body" id="legal-body" tabindex="0"></div></div>';
+    dialog.addEventListener('click', function (event) {
+      if (event.target === dialog || event.target.closest('[data-legal-close]')) dialog.close();
+    });
+    document.body.appendChild(dialog);
+    return dialog;
+  }
+
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-legal-doc]');
+    if (!button) return;
+    var doc = DOCS[button.getAttribute('data-legal-doc')];
+    if (!doc) return;
+    event.preventDefault();
+    var box = build();
+    if (!box.open) box.showModal();
+    box.querySelector('#legal-title').textContent = doc.title;
+    var body = box.querySelector('#legal-body');
+    body.innerHTML = doc.html;
+    body.scrollTop = 0;
+    try { body.focus({ preventScroll: true }); } catch (error) {}
+  });
+})();

@@ -29,7 +29,23 @@ function account_admin_step_up(array $body): void
 }
 function account_admin_mail(PDO $pdo, array $config, ?int $userId, string $to, string $type, string $subject, string $body): bool
 {
-    return app_send_mail($pdo, $config, $userId, $to, $type, $subject, $body);
+    $from = trim((string)($config['mail_from'] ?? ''));
+    if ($from === '' || !filter_var($from, FILTER_VALIDATE_EMAIL)) {
+        $host = preg_replace('/[^a-z0-9.-]/i', '', (string)($_SERVER['SERVER_NAME'] ?? 'localhost'));
+        $from = 'no-reply@' . ($host !== '' ? $host : 'localhost');
+    }
+    $headers = "From: Echo Reader <{$from}>\r\nContent-Type: text/plain; charset=UTF-8\r\n";
+    $sent = false;
+    $failure = null;
+    try {
+        $sent = @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers);
+        if (!$sent) $failure = 'Mail transport did not accept the message.';
+    } catch (Throwable $error) {
+        $failure = 'Mail transport failed.';
+    }
+    $log = $pdo->prepare('INSERT INTO email_delivery (user_id, email, message_type, status, provider, failure_detail) VALUES (?, ?, ?, ?, ?, ?)');
+    $log->execute([$userId, $to, $type, $sent ? 'accepted' : 'failed', 'php_mail', $failure]);
+    return $sent;
 }
 function account_admin_token(): string
 {
@@ -150,6 +166,19 @@ if ($action === 'profile' && $method === 'GET') {
     $data['email_delivery'] = $collect($pdo,'SELECT email,message_type,status,provider,provider_reference,failure_detail,created_at FROM email_delivery WHERE user_id=? ORDER BY id DESC LIMIT 50',[$id]);
     $data['active_sessions'] = $collect($pdo,'SELECT user_agent,ip_hash,started_at,last_seen_at FROM user_sessions WHERE user_id=? AND revoked_at IS NULL AND last_seen_at >= UTC_TIMESTAMP() - INTERVAL 30 MINUTE ORDER BY last_seen_at DESC',[$id]);
     $data['recovery_requests'] = $collect($pdo,'SELECT id,requested_email,contact_email,description,status,identity_method,resolution_reason,reviewed_at,created_at FROM recovery_requests WHERE user_id=? ORDER BY id DESC LIMIT 50',[$id]);
+    $data['usage']=null;
+    if(user_has_permission($adminId,'ai.usage')){
+        $allRow=$collect($pdo,"SELECT COUNT(*) requests,COALESCE(SUM(characters),0) characters,COALESCE(SUM(input_tokens),0) input_tokens,COALESCE(SUM(output_tokens),0) output_tokens,COALESCE(SUM(cost_usd),0) cost_usd,MIN(created_at) first_used,MAX(created_at) last_used FROM ai_usage WHERE user_id=?",[$id]);
+        $monthRow=$collect($pdo,"SELECT COUNT(*) requests,COALESCE(SUM(characters),0) characters,COALESCE(SUM(input_tokens),0) input_tokens,COALESCE(SUM(output_tokens),0) output_tokens,COALESCE(SUM(cost_usd),0) cost_usd FROM ai_usage WHERE user_id=? AND created_at>=DATE_FORMAT(UTC_TIMESTAMP(),'%Y-%m-01')",[$id]);
+        $allTime=$allRow[0]??[];$month=$monthRow[0]??[];
+        $tts=null;$ai=null;
+        try{if(function_exists('subs_usage_snapshot')){$tts=subs_usage_snapshot($pdo,$id,'tts');$ai=subs_usage_snapshot($pdo,$id,'ai');}}catch(Throwable $ignored){}
+        $data['usage']=[
+            'all_time'=>['requests'=>(int)($allTime['requests']??0),'characters'=>(int)($allTime['characters']??0),'tokens'=>(int)($allTime['input_tokens']??0)+(int)($allTime['output_tokens']??0),'cost_usd'=>round((float)($allTime['cost_usd']??0),4),'first_used'=>$allTime['first_used']??null,'last_used'=>$allTime['last_used']??null],
+            'this_month'=>['requests'=>(int)($month['requests']??0),'characters'=>(int)($month['characters']??0),'tokens'=>(int)($month['input_tokens']??0)+(int)($month['output_tokens']??0),'cost_usd'=>round((float)($month['cost_usd']??0),4)],
+            'plan'=>['plan_key'=>$tts['plan_key']??($ai['plan_key']??'free'),'tts'=>['used'=>(int)($tts['used']??0),'limit'=>(int)($tts['limit']??0),'remaining'=>(int)($tts['remaining']??0),'resets_at'=>$tts['resets_at']??null],'ai'=>['used'=>(int)($ai['used']??0),'limit'=>(int)($ai['limit']??0),'remaining'=>(int)($ai['remaining']??0),'resets_at'=>$ai['resets_at']??null]],
+        ];
+    }
     if(!user_has_permission($adminId,'security.view')){$data['login_history']=[];$data['active_sessions']=[];$data['account_changes']=[];}
     if(!user_has_permission($adminId,'support.view')){$data['support_history']=[];$data['support_tickets']=[];}
     if(!user_has_permission($adminId,'users.notes'))$data['admin_notes']=[];

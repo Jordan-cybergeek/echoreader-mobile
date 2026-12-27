@@ -110,6 +110,24 @@ Admin and support:
 | `ai_audio_cache` | Hashed passage and voice, so a repeated passage is not paid for twice |
 | `platform_migrations` | Which one-time seed steps are done |
 
+Version 2 memberships and billing (migration key `v2-pre-payment-v1`):
+
+| Table | Holds |
+| --- | --- |
+| `subscription_plans` | The one plan catalogue: EchoReader Free, Plus, Pro Plus. Price, billing period, narration and AI allowances, features, permissions, price approval |
+| `memberships` | A plan held by one account: source, provider, status, paid-through dates, grace period, cancel flag, admin grant expiry, provider subscription reference |
+| `subscription_usage` | Per account, service (`tts` or `ai`) and month: used units, reserved units, plan limit and estimated cost |
+| `usage_reservations` | Atomic allowance holds made before a paid provider call, then committed or released |
+| `payment_products` | Store or gateway product ID to plan mapping (inactive until approved) |
+| `payment_events` | Every billing webhook: provider, event id (unique), signature flag, status, attempts, error, retry time, payload |
+| `payment_transactions` | Payments: provider transaction id (unique), account, plan, amount, currency, status, time |
+| `payment_refunds` | Refunds per provider refund id, linked to the transaction |
+| `subscription_events` | Membership history: opens, renewals, cancellations, refunds, admin grants |
+| `platform_alerts` | Operator alerts: failed billing events, duplicate subscriptions, reconciliation issues |
+| `reconciliation_runs` | Daily reconciliation runs with checked and mismatch counts |
+
+`users` also has `app_account_token CHAR(36)`, a stable per-account UUID used as Apple `appAccountToken` and Google account binding. New permissions `memberships.view` and `memberships.manage` are added to the built-in roles.
+
 All tables use InnoDB, `utf8mb4` and `utf8mb4_unicode_ci`.
 User data tables delete their rows with the user (`ON DELETE CASCADE`).
 

@@ -6,7 +6,7 @@ require __DIR__ . '/bootstrap.php';
  * Public contact form for the marketing site (echoreadermobile.co.za).
  *
  * The marketing site is a static build on another host, so this endpoint allows
- * POST requests from the two public site names only. Every message is stored in
+ * POST requests from the public site names only. Every message is stored in
  * contact_messages and then emailed to the support mailbox, so nothing is lost
  * if the mail server has a bad day.
  */
@@ -14,6 +14,7 @@ require __DIR__ . '/bootstrap.php';
 $contactOrigins = [
     'https://echoreadermobile.co.za',
     'https://www.echoreadermobile.co.za',
+    'https://app.echoreadermobile.co.za',
 ];
 $contactTopics = [
     'General question',

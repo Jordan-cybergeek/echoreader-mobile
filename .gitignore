@@ -12,3 +12,6 @@ dist
 
 # Generated Android phone-test assets and binaries
 android-test/.build/
+android-live/build/
+android-live/.gradle/
+android-live/.build/

@@ -214,17 +214,30 @@ function ai_cache_path(string $cacheDir, string $hash): string
 // ---------------------------------------------------------------------------
 if ($action === 'status') {
     $userId = require_user_id();
-    $proPlus = user_has_permission($userId, 'platform.pro_plus');
+    $effective = subs_user_effective($pdo, $userId);
+    $proPlus = subs_user_has_plan($pdo, $userId, 'pro_plus');
     $chatEnabled = $proPlus && ai_flag('chat_enabled', true);
-    $characterLimit = (int)ai_number('tts_daily_chars', 8000);
-    $tokenLimit = (int)ai_number('chat_daily_tokens', 40000);
+    $ttsUsage = subs_usage_snapshot($pdo, $userId, 'tts');
+    $aiUsage = subs_usage_snapshot($pdo, $userId, 'ai');
+    $dailyChars = (int)ai_number('tts_daily_chars', 8000);
+    $dailyTokens = (int)ai_number('chat_daily_tokens', 40000);
+    $ttsLeft = $ttsUsage['remaining'];
+    if ($dailyChars > 0) $ttsLeft = min($ttsLeft, max(0, $dailyChars - ai_user_day_chars($userId)));
+    $chatLeft = $chatEnabled ? $aiUsage['remaining'] : 0;
+    if ($chatEnabled && $dailyTokens > 0) $chatLeft = min($chatLeft, max(0, $dailyTokens - ai_user_day_tokens($userId)));
     reply([
         'tts_enabled' => ai_flag('tts_enabled', true),
         'chat_enabled' => $chatEnabled,
         'echo_pro_plus' => $proPlus,
         'voice' => ai_setting('tts_voice', 'en-US-Chirp3-HD-Charon'),
-        'tts_chars_left' => max(0, $characterLimit - ai_user_day_chars($userId)),
-        'chat_tokens_left' => $chatEnabled ? max(0, $tokenLimit - ai_user_day_tokens($userId)) : 0,
+        'plan_key' => $effective['plan_key'],
+        'plan_name' => $effective['plan'] ? $effective['plan']['display_name'] : 'EchoReader Free',
+        'renewal_date' => $effective['period_end'],
+        'resets_at' => $ttsUsage['resets_at'],
+        'tts_chars_left' => $ttsLeft,
+        'chat_tokens_left' => $chatLeft,
+        'tts_monthly' => ['used' => $ttsUsage['used'], 'limit' => $ttsUsage['limit'], 'remaining' => $ttsUsage['remaining']],
+        'ai_monthly' => ['used' => $aiUsage['used'], 'limit' => $aiUsage['limit'], 'remaining' => $aiUsage['remaining']],
     ]);
 }
 
@@ -279,15 +292,27 @@ if ($action === 'tts') {
         ai_record($userId, 'tts', 'google', 'chirp3-hd', $voice, 0, 0, 0, 0.0, 'blocked', 'daily_limit', (int)((microtime(true) - $started) * 1000));
         reply(['error' => 'The reading voice limit for today is used up.', 'code' => 'limit'], 429);
     }
-    $budget = ai_number('monthly_budget_usd', 5.0);
-    if ($budget > 0 && ai_month_spend() >= $budget) {
-        ai_record($userId, 'tts', 'google', 'chirp3-hd', $voice, 0, 0, 0, 0.0, 'blocked', 'budget', (int)((microtime(true) - $started) * 1000));
-        reply(['error' => 'The reading voice is paused for this month.', 'code' => 'budget'], 402);
+    // Monthly plan allowance and app spending ceiling are reserved before the paid call.
+    $ratePerMillion = ai_number('tts_rate_per_million', 30.0);
+    $estimatedCost = $characters / 1000000 * $ratePerMillion;
+    $reserve = subs_usage_reserve($pdo, $userId, 'tts', $characters, $estimatedCost, $hash);
+    if (empty($reserve['ok'])) {
+        $reason = (string)($reserve['reason'] ?? 'error');
+        ai_record($userId, 'tts', 'google', 'chirp3-hd', $voice, 0, 0, 0, 0.0, 'blocked', $reason === 'error' ? 'reserve_error' : $reason, (int)((microtime(true) - $started) * 1000));
+        if ($reason === 'budget') {
+            reply(['error' => 'The reading voice is paused for this month.', 'code' => 'budget'], 402);
+        }
+        if ($reason === 'allowance') {
+            reply(['error' => 'Your cloud narration allowance for this month is used up. Using your device voice instead.', 'code' => 'allowance'], 429);
+        }
+        reply(['error' => 'The reading voice is unavailable right now.', 'code' => 'provider'], 502);
     }
+    $reservationId = (int)$reserve['reservation_id'];
 
     try {
         $token = ai_google_token($aiConfig, $cacheDir);
     } catch (Throwable $error) {
+        subs_usage_release($pdo, $reservationId);
         ai_record($userId, 'tts', 'google', 'chirp3-hd', $voice, 0, 0, 0, 0.0, 'error', 'key_missing', (int)((microtime(true) - $started) * 1000));
         reply(['error' => 'The reading voice is not set up yet.', 'code' => 'setup'], 503);
     }
@@ -307,12 +332,12 @@ if ($action === 'tts') {
     if ($status !== 200 || $audio === false || $audio === '') {
         $errorCode = 'tts_' . $status;
         error_log('Echo Reader AI: TTS failed HTTP ' . $status . ' ' . substr((string)($failure ?: $raw), 0, 300));
+        subs_usage_release($pdo, $reservationId);
         ai_record($userId, 'tts', 'google', 'chirp3-hd', $voice, 0, 0, 0, 0.0, 'error', $errorCode, $durationMs);
         reply(['error' => 'The reading voice is unavailable right now.', 'code' => 'provider'], 502);
     }
 
-    $ratePerMillion = ai_number('tts_rate_per_million', 30.0);
-    $cost = $characters / 1000000 * $ratePerMillion;
+    $cost = $estimatedCost;
     @file_put_contents($audioPath, $audio, LOCK_EX);
     @chmod($audioPath, 0600);
     try {
@@ -320,6 +345,7 @@ if ($action === 'tts') {
         $insert->execute([$hash, $voice, $characters, strlen($audio)]);
     } catch (Throwable $ignored) {
     }
+    subs_usage_commit($pdo, $reservationId, $characters, $cost);
     ai_record($userId, 'tts', 'google', 'chirp3-hd', $voice, $characters, 0, 0, $cost, 'ok', '', $durationMs);
     reply(['audio' => base64_encode($audio), 'cached' => false, 'characters' => $characters]);
 }
@@ -329,7 +355,7 @@ if ($action === 'tts') {
 // ---------------------------------------------------------------------------
 if ($action === 'chat') {
     $userId = require_user_id();
-    if (!user_has_permission($userId, 'platform.pro_plus')) {
+    if (!subs_user_has_plan($pdo, $userId, 'pro_plus')) {
         reply(['error' => 'Ask Echo is included with EchoReader Pro Plus.', 'code' => 'pro_plus_required'], 403);
     }
     if ($method !== 'POST') {
@@ -349,14 +375,21 @@ if ($action === 'chat') {
     if ($tokenLimit > 0 && ai_user_day_tokens($userId) >= $tokenLimit) {
         reply(['error' => 'You reached the assistant limit for today.', 'code' => 'limit'], 429);
     }
-    $budget = ai_number('monthly_budget_usd', 5.0);
-    if ($budget > 0 && ai_month_spend() >= $budget) {
-        reply(['error' => 'The assistant is paused for this month.', 'code' => 'budget'], 402);
-    }
     $apiKey = trim((string)($aiConfig['openrouter_key'] ?? ''));
     if ($apiKey === '') {
         reply(['error' => 'The assistant is not set up yet.', 'code' => 'setup'], 503);
     }
+    $historyInput = is_array($body['history'] ?? null) ? $body['history'] : [];
+    $estimateTokens = max(700, (int)ceil((mb_strlen($message) + count(array_slice($historyInput, -6)) * 160) / 4) + 400);
+    $estimateCost = ($estimateTokens * ai_number('chat_input_rate_per_million', 0.30) + 400 * ai_number('chat_output_rate_per_million', 2.50)) / 1000000;
+    $reserve = subs_usage_reserve($pdo, $userId, 'ai', $estimateTokens, $estimateCost, 'chat');
+    if (empty($reserve['ok'])) {
+        $reason = (string)($reserve['reason'] ?? 'error');
+        if ($reason === 'budget') reply(['error' => 'The assistant is paused for this month.', 'code' => 'budget'], 402);
+        if ($reason === 'allowance') reply(['error' => 'Your Ask Echo allowance for this month is used up.', 'code' => 'allowance'], 429);
+        reply(['error' => 'The assistant is unavailable right now.', 'code' => 'provider'], 502);
+    }
+    $reservationId = (int)$reserve['reservation_id'];
 
     $bookTitle = mb_substr(trim((string)($body['book'] ?? '')), 0, 120);
     $system = 'You are Echo, a calm reading companion inside the Echo Reader app. '
@@ -411,12 +444,15 @@ if ($action === 'chat') {
     $outputTokens = (int)($usage['completion_tokens'] ?? 0);
     if ($status !== 200 || $answer === '') {
         error_log('Echo Reader AI: chat failed HTTP ' . $status . ' ' . substr((string)($failure ?: $raw), 0, 300));
+        subs_usage_release($pdo, $reservationId);
         ai_record($userId, 'chat', 'openrouter', $model, '', 0, $inputTokens, $outputTokens, 0.0, 'error', 'chat_' . $status, $durationMs);
         reply(['error' => 'The assistant could not answer just now.', 'code' => 'provider'], 502);
     }
     $cost = isset($usage['cost']) && is_numeric($usage['cost'])
         ? (float)$usage['cost']
         : ($inputTokens * ai_number('chat_input_rate_per_million', 0.30) + $outputTokens * ai_number('chat_output_rate_per_million', 2.50)) / 1000000;
+    $settledTokens = ($inputTokens + $outputTokens) > 0 ? ($inputTokens + $outputTokens) : $estimateTokens;
+    subs_usage_commit($pdo, $reservationId, $settledTokens, $cost);
     ai_record($userId, 'chat', 'openrouter', $model, '', 0, $inputTokens, $outputTokens, $cost, 'ok', '', $durationMs);
     reply(['answer' => $answer]);
 }

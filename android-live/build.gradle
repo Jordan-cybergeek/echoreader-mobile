@@ -1,0 +1,51 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'za.co.echoreader.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'za.co.echoreader.app'
+        minSdk 26
+        targetSdk 35
+        versionCode 5
+        versionName '2.2-live'
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+        }
+    }
+
+    signingConfigs {
+        live {
+            storeFile rootProject.file('../.tmp/android-live/live.keystore')
+            storePassword 'android'
+            keyAlias 'echoreaderlive'
+            keyPassword 'android'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.live
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+    // One Kotlin stdlib version for every library that brings its own Kotlin files.
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+    implementation 'com.android.billingclient:billing:9.2.1'
+}

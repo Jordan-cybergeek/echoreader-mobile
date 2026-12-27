@@ -19,6 +19,13 @@ These files were copied from that site on 10 December 2026.
 | `admin_features.php` | Admin tools (users, permissions, email, support tickets). |
 | `account_admin.php` | Admin actions on one account. |
 | `ai.php` | Natural reading voice (Google Chirp 3 HD) and the "Ask Echo" assistant. Writes one usage row per call. |
+| `subscriptions_core.php` | Shared membership core: plan catalogue, entitlements, monthly usage allowances with atomic reservations, admin grants, billing event processing, reconciliation |
+| `billing_providers.php` | Payment provider interfaces: browser gateway, Google Play, Apple App Store and a test-only mock provider |
+| `subscriptions.php` | Reader membership endpoints: catalogue, current plan and usage, checkout, manage, restore |
+| `billing.php` | Signed webhook endpoint for every payment channel (disabled until payments are switched on) |
+| `admin_memberships.php` | Admin membership management API (view members, grants, plans, events, reconciliation) |
+| `cron.php` | Daily reconciliation endpoint, protected by `payments.cron_key` |
+| `tests/v2_test.php` | Version 2 test script. Not for upload to the web root. Run with `ECHO_API_DIR` set. |
 
 ## Requirements
 
@@ -88,6 +95,10 @@ Google subject column to existing databases.
 5. Sign up once, then set `is_admin = 1` on that row in `users` to open the admin screens.
 
 Keep `public_html/.private/` out of any public copy of the site. It holds the database password.
+
+### Payments (Version 2)
+
+Payments are off unless the private config has a `payments` section. Payment secrets belong only in `public_html/.private/config.php`. Read `docs/payment-integration.md` for the config keys, webhook URLs, provider setup and go-live steps.
 
 For the full database guide (create the database, config keys, table list, first admin,
 backup and reset, common errors) read [`DATABASE.md`](DATABASE.md).
