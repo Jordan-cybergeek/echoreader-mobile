@@ -168,7 +168,39 @@
   }
 
   window.openReader = function (id) {
-    originalOpenReader.apply(this, arguments);
+    var book = appState()?.books?.find(item => item.id === id);
+    var dialog = document.querySelector('#reader-dialog');
+    var content = document.querySelector('#reader-content');
+    if (!book || !dialog || !content || typeof cover !== 'function') return displayPages(id);
+    active = null;
+    stopPageSound();
+    dialog.classList.add('reader-paged');
+    content.classList.remove('reader-pagination-active');
+    content.innerHTML = '<div class="book-opening"><div role="status"><div class="opening-art">' + cover(book) + '</div>' +
+      '<strong>' + esc(book.title) + '</strong>' + photoCredit(book) + '<div class="opening-pulse" aria-hidden="true">' +
+      [5,9,17,11,22,14,8,16,24,13,7,12,18,9,5].map((h,i) =>
+        '<i style="height:' + h + 'px;--index:' + i + '"></i>').join('') +
+      '</div><span>Opening book…</span></div>' +
+      '<button class="btn small" data-close-reader>Cancel</button></div>';
+    var opening = content.firstElementChild;
+    if (!dialog.open) dialog.showModal();
+    // Let the browser paint the cover before preparing the pages.
+    requestAnimationFrame(function () {
+      if (!dialog.open || content.firstElementChild !== opening) return;
+      var motion = opening.getAnimations?.({subtree:true}).find(a => a.animationName === 'book-arrival');
+      if (motion) motion.finished.then(finish, finish);
+      else requestAnimationFrame(finish);
+    });
+    function finish() {
+      if (!dialog.open || content.firstElementChild !== opening) return;
+      if (!appState()?.books?.includes(book)) { dialog.close(); return; }
+      displayPages(id);
+      content.querySelector('[data-close-reader]')?.focus({preventScroll:true});
+    }
+  };
+
+  function displayPages(id) {
+    originalOpenReader(id, true);
     var value = appState();
     var book = value && Array.isArray(value.books) ? value.books.find(function (item) { return item.id === id; }) : null;
     var dialog = document.querySelector('#reader-dialog');
@@ -193,7 +225,7 @@
     footer.className = 'reader-page-footer';
     footer.setAttribute('aria-label', 'Reading page controls');
     footer.innerHTML =
-      '<div class="reader-page-summary"><div><span class="reader-page-counter" data-reader-page-count aria-live="polite" aria-atomic="true"></span><span class="reader-page-type">Reading pages · fitted text, not the original PDF pages</span></div><div class="reader-page-toggles">' +
+      '<div class="reader-page-summary"><div><span class="reader-page-counter" data-reader-page-count aria-live="polite" aria-atomic="true"></span><span class="reader-page-type">Reading pages · fitted to your screen</span></div><div class="reader-page-toggles">' +
       '<button type="button" class="reader-sound-switch reader-follow-switch" data-reader-follow role="switch" aria-label="Follow narration"><span class="reader-sound-label">Follow voice <b data-reader-switch-state></b></span><span class="reader-switch-track" aria-hidden="true"><i></i></span></button>' +
       '<button type="button" class="reader-sound-switch" data-reader-page-sound role="switch" aria-label="Page-turn sound"><span class="reader-sound-label">Page sound <b data-reader-switch-state></b></span><span class="reader-switch-track" aria-hidden="true"><i></i></span></button></div></div>' +
       '<p class="reader-page-hint" id="reader-follow-hint" data-reader-follow-hint></p>' +

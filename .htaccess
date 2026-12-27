@@ -1,0 +1,8 @@
+# Account configuration and helper files must never be served over HTTP.
+Options -Indexes
+<IfModule mod_alias.c>
+  RedirectMatch 404 "(^|/)\.(?!well-known(?:/|$))"
+</IfModule>
+<FilesMatch "(?i)^(?:config(?:\.example)?\.php|bootstrap\.php|google_oauth\.php|google_accounts\.php|composer\.(?:json|lock)|package(?:-lock)?\.json|.*\.(?:env|sqlite|sql|log|keystore))$">
+  Require all denied
+</FilesMatch>

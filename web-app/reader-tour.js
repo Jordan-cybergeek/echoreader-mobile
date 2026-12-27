@@ -10,22 +10,22 @@
     {
       route: 'books', target: '[data-import]', fallback: '[data-nav="books"]',
       title: 'Bring your books with you',
-      copy: 'Tap Import to add a book from your device. Your Library is your own collection, ready to read or hear.'
+      copy: "Tap Add book to import a file from your device."
     },
     {
       route: 'you', target: '#voice-setting', fallback: '[data-nav="you"]',
       title: 'Find your reading voice',
-      copy: 'Choose Reading voice here. You can also adjust speech speed just above it. Available voices depend on your device and plan.'
+      copy: "Choose a narrator and adjust the reading speed here."
     },
     {
       route: 'books', target: '[data-open], [data-read]', fallback: '[data-nav="books"]',
       title: 'Pick up from any word',
-      copy: 'Open a book, then tap a word in the reader to start narration from that point. The reading pages follow the narration automatically.'
+      copy: "Tap a word to hear the book from there."
     },
     {
       route: 'home', target: '#player:not([hidden])', fallback: '[data-nav="home"]',
       title: 'Keep your story playing',
-      copy: 'Done closes the reader while narration keeps playing as you browse. Use the player to pause, skip or return to the book. Stop closes playback.'
+      copy: "Tap Done to browse while listening. Use the player to return."
     }
   ];
 
@@ -61,6 +61,7 @@
     if (!active) return;
     active.host.remove();
     active.highlight.remove();
+    document.body.classList.remove('reader-tour-book-step');
     active = null;
   }
   function finish() {
@@ -81,9 +82,10 @@
   function positionGuide(scrollTarget) {
     if (!active || !appIsReady()) return;
     var reading = readerIsOpen();
+    var step = steps[active.index];
+    document.body.classList.toggle('reader-tour-book-step', !reading && !active.awaitingRouteRender && active.index === 2 && typeof route === 'function' && route() === step.route);
     active.host.hidden = reading || active.awaitingRouteRender;
     if (reading || active.awaitingRouteRender) { active.highlight.hidden = true; return; }
-    var step = steps[active.index];
     var target = visibleTarget(step.target) || visibleTarget(step.fallback);
     if (target && scrollTarget) target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
     var rect = target && target.getBoundingClientRect();

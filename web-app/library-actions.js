@@ -65,6 +65,7 @@
     var saved = Array.isArray(value.savedBookIds) && value.savedBookIds.includes(book.id);
     actions.push(['favorite', favorite ? 'Remove from Favorites' : 'Add to Favorites']);
     actions.push(['save', saved ? 'Remove from Saved' : 'Save for later']);
+    if (!inReader) actions.push(['cover', 'Choose cover']);
     actions.push(['delete', 'Delete book']);
     actions.forEach(function (entry) {
       var button = document.createElement('button');
@@ -77,7 +78,7 @@
         button.innerHTML = trashIcon();
       } else if (entry[0] === 'favorite') {
         button.innerHTML = '<svg class="ui-icon" width="17" height="17" viewBox="0 0 24 24" fill="' + (favorite ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4L2.8 9.7l6.4-.9z"/></svg>';
-      } else if (typeof uiIcon === 'function') button.innerHTML = uiIcon(entry[0] === 'save' ? 'bookmark' : entry[0] === 'read' ? 'library' : isPlaying ? 'pause' : 'play', 17);
+      } else if (typeof uiIcon === 'function') button.innerHTML = uiIcon(entry[0] === 'cover' ? 'library' : entry[0] === 'save' ? 'bookmark' : entry[0] === 'read' ? 'library' : isPlaying ? 'pause' : 'play', 17);
       var label = document.createElement('span');
       label.textContent = entry[1];
       button.append(label);
@@ -219,6 +220,7 @@
       else if (chosen === 'listen' && typeof toggleSpeech === 'function') { toggleSpeech(book.id); restoreFocus(trigger); }
       else if (chosen === 'favorite') toggleCollection(book, 'favorites', trigger);
       else if (chosen === 'save') toggleCollection(book, 'savedBookIds', trigger);
+      else if (chosen === 'cover') chooseBookCover(book);
       else if (chosen === 'delete') requestDeletion(book, trigger);
       return;
     }

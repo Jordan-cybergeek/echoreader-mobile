@@ -5,19 +5,21 @@ import ts from 'typescript';
 
 const appSource = fs.readFileSync(new URL('../web-app/app.js', import.meta.url), 'utf8');
 const parsed = ts.createSourceFile('app.js', appSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-const functionNames = new Set(['deviceSpeechSynthesis', 'speechChunks', 'playbackText', 'estimateDuration', 'publishNarrationPosition', 'beginNarrationChunk', 'speakVoiceAt', 'playFromPosition', 'playFromCharacter', 'closeReader', 'pausePlayback', 'toggleSpeech', 'stopPlayback', 'currentPlayerPosition', 'runPlaybackTimer']);
+const functionNames = new Set(['deviceSpeechSynthesis', 'speechChunks', 'playbackText', 'estimateDuration', 'canUseGoogleVoice', 'publishNarrationPosition', 'beginNarrationChunk', 'speakVoiceAt', 'playFromPosition', 'playFromCharacter', 'closeReader', 'pausePlayback', 'toggleSpeech', 'stopPlayback', 'currentPlayerPosition', 'runPlaybackTimer']);
 const functions = parsed.statements.filter(node => ts.isFunctionDeclaration(node) && functionNames.has(node.name?.text)).map(node => node.getText(parsed));
 assert.equal(functions.length, functionNames.size, 'All tested functions come directly from app.js');
 const backdropHandler = parsed.statements.find(node => node.getText(parsed).startsWith("document.querySelector('#reader-dialog').addEventListener('click'"));
 assert.ok(backdropHandler, 'Reader backdrop handler is present');
 
-const recorded = { utterances: [], events: [], cancels: 0, saves: 0, renders: 0, stopped: 0, dialogCloses: 0, intervals: [], notifications: [] };
+const recorded = { utterances: [], events: [], cancels: 0, resumes: 0, saves: 0, renders: 0, stopped: 0, dialogCloses: 0, intervals: [], notifications: [] };
+let speechPaused = true;
 const dialog = { id: 'reader-dialog', open: true, close() { this.open = false; recorded.dialogCloses++; }, addEventListener(type, handler) { this[type] = handler; } };
 const text = '  \r\nComeço 🎧, uma história.\r\n\r\nAqui coração começa. ' + 'Olá! São páginas com emoção e leitura. '.repeat(50) + 'Fim.  \r\n';
 const canonical = text.replace(/\r\n?/g, '\n').trim();
 const context = {
-  console, Date, Number, Math, String, Array,
+  console, Date, Number, Math, String, Array, AbortController, setTimeout, clearTimeout,
   state: { books: [{ id: 'sample', title: 'Sample', author: 'Reader', text }], player: null, speed: 1, sessions: 0 },
+  currentUser: { id: 'test-user', echo_plus: true },
   playbackGeneration: 0, voiceQueue: [], voiceStarts: [], voiceIndex: 0, voiceTotalChars: 1,
   voicePicked: null, voiceErrors: 0, voiceLastEvent: 0, nativeVoiceToken: '', playbackActive: false, playbackPaused: false,
   playbackStartedAt: 0, playbackBase: 0, playbackOffset: 0, narrationTiming: null, readerRouted: true,
@@ -26,7 +28,8 @@ const context = {
   CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
   dispatchEvent: event => recorded.events.push(event),
   speechSynthesis: {
-    cancel() { recorded.cancels++; }, pause() {}, resume() {},
+    get paused() { return speechPaused; },
+    cancel() { recorded.cancels++; }, pause() { speechPaused = true; }, resume() { recorded.resumes++; speechPaused = false; },
     speak(utterance) { recorded.utterances.push(utterance); }
   },
   SpeechSynthesisUtterance: class { constructor(value) { this.text = value; } },
@@ -51,9 +54,14 @@ for (const input of [canonical, '😀'.repeat(400), '!!!\n…\n' + 'á\u0301'.re
     assert.ok(!(last >= 0xD800 && last <= 0xDBFF && next >= 0xDC00 && next <= 0xDFFF), 'Speech chunks never split an emoji surrogate pair');
   }
 }
+const kokoroText = 'Kokoro narration should prepare shorter passages. '.repeat(12);
+const kokoroChunks = context.speechChunks(kokoroText, true);
+assert.equal(kokoroChunks.join(''), kokoroText, 'Kokoro chunks preserve all passage text');
+assert.ok(kokoroChunks.every(chunk => chunk.length <= 64), 'WASM Kokoro passages stay small enough to avoid long per-chunk generation stalls');
 const selected = canonical.indexOf('coração');
 context.playFromCharacter('sample', selected);
 assert.ok(recorded.utterances[0].text.startsWith('coração'), 'The selected word is spoken first, rather than skipped');
+assert.equal(recorded.resumes, 1, 'A paused device speech engine resumes when narration starts');
 assert.equal(context.voiceStarts[0], selected);
 assert.equal(context.state.playerCharacter, selected);
 const firstUtterance = recorded.utterances[0];

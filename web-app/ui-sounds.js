@@ -18,7 +18,7 @@ function playUiSound(kind) {
     if (!audio) {
       audio = new Audio(new URL(uiSoundFiles[kind], document.baseURI).href);
       audio.preload = 'none';
-      audio.volume = kind === 'page' ? 0.35 : 0.4;
+      audio.volume = kind === 'page' ? 0.20 : 0.25;
       uiSoundPlayers.set(kind, audio);
     }
     audio.pause();

@@ -1,4 +1,6 @@
 /* Small neon guide bubbles; the app remains available around each tip. */
+body.reader-ui.reader-tour-book-step .app-shell > :is(#player, .bottom-nav) { display: none !important; }
+body.reader-ui.reader-tour-book-step .app-shell { padding-bottom: calc(24px + env(safe-area-inset-bottom)) !important; }
 .reader-tour-highlight {
   position: fixed;
   z-index: 1998;
