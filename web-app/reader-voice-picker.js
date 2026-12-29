@@ -1,0 +1,672 @@
+/* Voice settings sheet for the reader. Pick a narrator and hear short prerecorded samples
+ * without changing the selection. Previews never load the Kokoro model.
+ * Reserved for a future Expressive Narration section: [data-voice-expression-slot]. */
+(function () {
+  'use strict';
+
+  var dialog = null;
+  var opener = null;
+  var pending = null;
+  var filterType = 'all';
+  var previewMode = 'intro';
+  var previewingValue = '';
+  var previewAudio = null;
+  var previewToken = 0;
+  var COMMON_SENTENCE = 'A quiet mind makes room for new ideas. This is EchoReader.';
+  var KOKORO_SAMPLES = {
+    'kokoro:af_heart': 'voice-samples/kokoro-af_heart.mp3?v=3',
+    'kokoro:af_bella': 'voice-samples/kokoro-af_bella.mp3?v=3',
+    'kokoro:af_nicole': 'voice-samples/kokoro-af_nicole.mp3?v=3',
+    'kokoro:af_sarah': 'voice-samples/kokoro-af_sarah.mp3?v=3',
+    'kokoro:af_sky': 'voice-samples/kokoro-af_sky.mp3?v=3',
+    'kokoro:am_adam': 'voice-samples/kokoro-am_adam.mp3?v=3',
+    'kokoro:am_echo': 'voice-samples/kokoro-am_echo.mp3?v=3',
+    'kokoro:am_michael': 'voice-samples/kokoro-am_michael.mp3?v=3',
+    'kokoro:bf_emma': 'voice-samples/kokoro-bf_emma.mp3?v=3',
+    'kokoro:bf_alice': 'voice-samples/kokoro-bf_alice.mp3?v=3',
+    'kokoro:bf_lily': 'voice-samples/kokoro-bf_lily.mp3?v=3',
+    'kokoro:bm_daniel': 'voice-samples/kokoro-bm_daniel.mp3?v=3',
+    'kokoro:bm_george': 'voice-samples/kokoro-bm_george.mp3?v=3',
+    'kokoro:bm_lewis': 'voice-samples/kokoro-bm_lewis.mp3?v=3'
+  };
+  var KOKORO_COMMON_SAMPLES = {
+    'kokoro:af_heart': 'voice-samples/kokoro-af_heart-common.mp3?v=1',
+    'kokoro:af_bella': 'voice-samples/kokoro-af_bella-common.mp3?v=1',
+    'kokoro:af_nicole': 'voice-samples/kokoro-af_nicole-common.mp3?v=1',
+    'kokoro:af_sarah': 'voice-samples/kokoro-af_sarah-common.mp3?v=1',
+    'kokoro:af_sky': 'voice-samples/kokoro-af_sky-common.mp3?v=1',
+    'kokoro:am_adam': 'voice-samples/kokoro-am_adam-common.mp3?v=1',
+    'kokoro:am_echo': 'voice-samples/kokoro-am_echo-common.mp3?v=1',
+    'kokoro:am_michael': 'voice-samples/kokoro-am_michael-common.mp3?v=1',
+    'kokoro:bf_emma': 'voice-samples/kokoro-bf_emma-common.mp3?v=1',
+    'kokoro:bf_alice': 'voice-samples/kokoro-bf_alice-common.mp3?v=1',
+    'kokoro:bf_lily': 'voice-samples/kokoro-bf_lily-common.mp3?v=1',
+    'kokoro:bm_daniel': 'voice-samples/kokoro-bm_daniel-common.mp3?v=1',
+    'kokoro:bm_george': 'voice-samples/kokoro-bm_george-common.mp3?v=1',
+    'kokoro:bm_lewis': 'voice-samples/kokoro-bm_lewis-common.mp3?v=1'
+  };
+  var KOKORO_PROFILES = {
+    af_heart: {
+      traits: 'Warm · Natural · Friendly',
+      uses: 'Fiction, memoirs & everyday reading',
+      intro: 'Warm, natural and approachable. Well suited for general fiction, memoirs and everyday reading.'
+    },
+    af_bella: {
+      traits: 'Soft · Calm · Relaxed',
+      uses: 'Storytelling, novels & evening reading',
+      intro: 'Calm, soft and relaxed. A comfortable choice for storytelling, novels and bedtime reading.'
+    },
+    af_nicole: {
+      traits: 'Soft · Breathy · Gentle',
+      uses: 'Quiet stories, reflection & relaxed listening',
+      intro: 'Soft, gentle and unhurried. Best for reflective writing, quiet fiction and winding down.'
+    },
+    af_sarah: {
+      traits: 'Clear · Friendly · Steady',
+      uses: 'Articles, non-fiction & everyday fiction',
+      intro: 'Clear, steady and friendly. Works well for general fiction, articles and longer reading sessions.'
+    },
+    af_sky: {
+      traits: 'Light · Bright · Cheerful',
+      uses: 'Light fiction, YA & uplifting stories',
+      intro: 'Light, bright and easygoing. Good for upbeat storytelling, young adult and casual reading.'
+    },
+    am_adam: {
+      traits: 'Deep · Confident · Steady',
+      uses: 'Fiction, fantasy, history & adventure',
+      intro: 'Deep, steady and confident. Well suited for fantasy, adventure, history and gripping narratives.'
+    },
+    am_echo: {
+      traits: 'Smooth · Calm · Even',
+      uses: 'Mystery, essays & long listening',
+      intro: 'Smooth, calm and even-paced. Suits mystery, reflective essays and focused long-form listening.'
+    },
+    am_michael: {
+      traits: 'Clear · Composed · Professional',
+      uses: 'Academic, professional & educational',
+      intro: 'Composed, crisp and professional. Ideal for academic material, business documents and educational books.'
+    },
+    bf_emma: {
+      traits: 'Gentle · Warm · Refined',
+      uses: 'Classics, romance & cosy reading',
+      intro: 'Warm, gentle and refined with a British accent. Lovely for classics, romance and cosy evening reading.'
+    },
+    bf_alice: {
+      traits: 'Crisp · Calm · Elegant',
+      uses: 'Literary novels & classic fiction',
+      intro: 'Crisp, calm and articulate with a British accent. Suits classic literature, drama and literary fiction.'
+    },
+    bf_lily: {
+      traits: 'Light · Soft · Youthful',
+      uses: 'Young adult & light fiction',
+      intro: 'Light, soft and youthful with a British accent. Well suited for young adult and lighthearted stories.'
+    },
+    bm_daniel: {
+      traits: 'Calm · Clear · Balanced',
+      uses: 'News, articles & informative non-fiction',
+      intro: 'Balanced, clear and calm with a British accent. Great for news, articles and informative non-fiction.'
+    },
+    bm_george: {
+      traits: 'Deep · Formal · Authoritative',
+      uses: 'History, drama & classic epic tales',
+      intro: 'Deep, formal and commanding with a British accent. Best for history, classic drama and epic storytelling.'
+    },
+    bm_lewis: {
+      traits: 'Warm · Mature · Confident',
+      uses: 'Biographies, history & thoughtful non-fiction',
+      intro: 'Warm, mature and confident with a British accent. Suits biographies, essays and thoughtful non-fiction.'
+    }
+  };
+
+  function icon(name, size) { return typeof uiIcon === 'function' ? uiIcon(name, size || 16) : ''; }
+  function escHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+  function nativeSelect() { return document.querySelector('#reader-voice'); }
+  function statusNode() { return dialog ? dialog.querySelector('[data-voice-picker-status]') : null; }
+  function playButton(value) {
+    if (!dialog) return null;
+    var escaped = window.CSS && CSS.escape ? CSS.escape(value) : String(value).replace(/["\\]/g, '\\$&');
+    return dialog.querySelector('[data-voice-play="' + escaped + '"]');
+  }
+
+  function describe(option, groupLabel) {
+    var raw = (option.textContent || '').trim();
+    var group = (groupLabel || '').trim();
+    var value = option.value || '';
+    var name = raw, lang = '', tag = '', kind = 'device', preview = true;
+    if (/^kokoro:/.test(value) || /kokoro/i.test(raw) || /kokoro/i.test(group)) {
+      var rest = raw.replace(/^[^·]*·\s*/, '').trim();
+      var match = rest.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+      name = match ? match[1] : (rest || raw);
+      lang = match ? match[2] : 'English';
+      tag = 'Kokoro AI · On device';
+      kind = 'kokoro';
+    } else if (/^cloud:/.test(value) || /google/i.test(group)) {
+      var cloud = raw.split(' · ');
+      name = cloud[0] || raw;
+      lang = cloud.slice(1).join(' · ') || 'Cloud voice';
+      tag = 'Google narration';
+      kind = 'google';
+      preview = false;
+    } else {
+      var device = raw.split(' · ');
+      name = device[0] || raw;
+      lang = device.slice(1).join(' · ') || '';
+      tag = 'Device voice';
+    }
+    var traits = '', uses = '', description = '';
+    if (kind === 'kokoro') {
+      var profile = KOKORO_PROFILES[value.replace(/^kokoro:/, '')];
+      if (profile) { traits = profile.traits; uses = profile.uses; description = profile.intro || ''; }
+    }
+    return { value: value, name: name, lang: lang, tag: tag, group: group, kind: kind, preview: preview, traits: traits, uses: uses, description: description };
+  }
+
+  function collect(select) {
+    var items = [];
+    Array.prototype.forEach.call(select.children, function (node) {
+      if (node.tagName === 'OPTGROUP') {
+        var label = node.label || 'Voices';
+        Array.prototype.forEach.call(node.children, function (option) {
+          if (option.tagName === 'OPTION') items.push(describe(option, label));
+        });
+      } else if (node.tagName === 'OPTION') {
+        items.push(describe(node, 'Device voices'));
+      }
+    });
+    return items;
+  }
+
+  function avatarHtml(item, index, className) {
+    var short = item.name.replace(/^(Microsoft|Google|Apple|Samsung|Android)\s+/i, '');
+    var initial = (short.charAt(0) || 'A').toUpperCase();
+    return '<span class="' + (className || 'voice-row-avatar') + '" data-tone="' + (index % 4) + '" aria-hidden="true">' + escHtml(initial) + '</span>';
+  }
+
+  function rowHtml(item, index) {
+    var applied = item.value === pending;
+    var playLabel = previewMode === 'common' ? 'Preview ' + item.name + ' with the same sentence' : 'Preview ' + item.name;
+    var play = item.preview
+      ? '<button type="button" class="voice-row-play" data-voice-play="' + escHtml(item.value) + '" data-voice-name="' + escHtml(item.name) + '" aria-label="' + escHtml(playLabel) + '">' +
+        '<span class="voice-row-play-icon" aria-hidden="true">' + icon('play', 15) + '</span>' +
+        '<span class="voice-row-play-spinner" aria-hidden="true"></span>' +
+        '<span class="voice-row-play-state" aria-hidden="true"></span></button>'
+      : '';
+    var meta = item.kind === 'kokoro' && item.traits
+      ? '<strong>' + escHtml(item.name) + ' <span class="voice-row-lang">· ' + escHtml(item.lang || 'English') + '</span></strong>' +
+        '<small>' + escHtml(item.traits) + '</small>' +
+        '<small class="voice-row-use">' + escHtml(item.uses) + '</small>'
+      : '<strong>' + escHtml(item.name) + '</strong><small>' + escHtml(item.lang || '') + '</small>';
+    return '<div class="voice-row' + (applied ? ' is-selected' : '') + '" data-voice-row="' + escHtml(item.value) + '">' +
+      '<button type="button" class="voice-row-select" data-voice-select="' + escHtml(item.value) + '" aria-pressed="' + (applied ? 'true' : 'false') + '">' +
+      avatarHtml(item, index) +
+      '<span class="voice-row-meta">' + meta + '</span>' +
+      '<span class="voice-row-picked" aria-hidden="true">' + (applied ? icon('check', 14) : '') + '</span></button>' + play + '</div>';
+  }
+
+  function ensureDialog() {
+    if (dialog) return dialog;
+    dialog = document.createElement('dialog');
+    dialog.id = 'voice-picker-dialog';
+    dialog.className = 'voice-picker-dialog';
+    dialog.setAttribute('aria-labelledby', 'voice-picker-title');
+    dialog.innerHTML = '<div class="voice-picker-sheet">' +
+      '<header class="voice-picker-head">' +
+      '<button type="button" class="voice-picker-close" data-voice-picker-close aria-label="Close voice settings">' + icon('close', 18) + '</button>' +
+      '<div class="voice-picker-heading"><span class="eyebrow">Narration</span><h2 id="voice-picker-title">Voice settings</h2>' +
+      '<p>Pick a narrator. Tap play to hear a short sample without changing your choice.</p></div></header>' +
+      '<section class="voice-current" data-voice-overview aria-label="Current narrator"></section>' +
+      '<label class="voice-picker-search">' + icon('search', 16) +
+      '<input type="search" data-voice-search placeholder="Search voices" aria-label="Search voices" autocomplete="off"></label>' +
+      '<div class="voice-filters" role="group" aria-label="Filter voices" data-voice-filters></div>' +
+      '<div class="voice-preview-mode" role="group" aria-label="Preview sample type">' +
+      '<span>Preview</span>' +
+      '<button type="button" data-voice-mode="intro" aria-pressed="true">Introduction</button>' +
+      '<button type="button" data-voice-mode="common" aria-pressed="false">Same sentence</button></div>' +
+      '<div class="voice-picker-list" data-voice-list></div>' +
+      '<div class="voice-expression" data-voice-expression-slot hidden></div>' +
+      '<footer class="voice-picker-foot"><span class="voice-picker-status" role="status" aria-live="polite" data-voice-picker-status></span>' +
+      '<button type="button" class="voice-picker-apply" data-voice-picker-apply>Apply voice</button></footer></div>';
+    dialog.addEventListener('click', function (event) { if (event.target === dialog) close(); });
+    dialog.addEventListener('cancel', function (event) { event.preventDefault(); close(); });
+    dialog.addEventListener('close', stopAllPreviews);
+    dialog.addEventListener('close', function () {
+      pending = null;
+      syncTrigger();
+      if (opener && opener.isConnected && opener.offsetParent !== null) opener.focus({ preventScroll: true });
+      opener = null;
+    });
+    dialog.addEventListener('input', function (event) {
+      if (event.target && event.target.matches && event.target.matches('[data-voice-search]')) {
+        if (previewingValue) stopAllPreviews();
+        renderList();
+        updateModeButtons();
+      }
+    });
+    dialog.addEventListener('keydown', function (event) {
+      var play = event.target && event.target.closest ? event.target.closest('[data-voice-play]') : null;
+      if (play && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); playVoice(play.dataset.voicePlay); }
+    });
+    document.body.appendChild(dialog);
+    return dialog;
+  }
+
+  function filtersHtml(items) {
+    var kinds = {};
+    items.forEach(function (item) { kinds[item.kind] = (kinds[item.kind] || 0) + 1; });
+    var entries = [['all', 'All']];
+    if (kinds.kokoro) entries.push(['kokoro', 'Kokoro AI']);
+    if (kinds.device) entries.push(['device', 'Device']);
+    if (kinds.google) entries.push(['google', 'Google']);
+    return entries.map(function (entry) {
+      var on = filterType === entry[0];
+      return '<button type="button" class="voice-filter' + (on ? ' is-active' : '') + '" data-voice-filter="' + entry[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + entry[1] + '</button>';
+    }).join('');
+  }
+
+  function renderFilters(items) {
+    var holder = dialog.querySelector('[data-voice-filters]');
+    if (!holder) return;
+    holder.innerHTML = filtersHtml(items);
+    holder.hidden = !items.length;
+  }
+
+  function updateModeButtons() {
+    if (!dialog) return;
+    Array.prototype.forEach.call(dialog.querySelectorAll('[data-voice-mode]'), function (button) {
+      var on = button.dataset.voiceMode === previewMode;
+      button.classList.toggle('is-active', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function renderList() {
+    var select = nativeSelect();
+    var list = dialog && dialog.querySelector('[data-voice-list]');
+    if (!select || !list) return;
+    var search = dialog.querySelector('[data-voice-search]');
+    var needle = String(search ? search.value : '').trim().toLowerCase();
+    var items = collect(select);
+    renderFilters(items);
+    var html = '', group = null, shown = 0, index = 0;
+    items.forEach(function (item) {
+      if (filterType !== 'all' && item.kind !== filterType) return;
+      if (needle && (item.name + ' ' + item.lang + ' ' + item.tag + ' ' + item.group).toLowerCase().indexOf(needle) === -1) return;
+      var heading = item.kind === 'kokoro' ? 'Kokoro AI · On device' : item.kind === 'google' ? 'Google narration' : 'Device voices';
+      if (heading !== group) { group = heading; html += '<h3 class="voice-group-title">' + escHtml(heading) + '</h3>'; }
+      html += rowHtml(item, index++);
+      shown++;
+    });
+    list.innerHTML = shown ? html : '<div class="voice-picker-empty">No voice matches your search.</div>';
+  }
+
+  function updateOverview() {
+    var holder = dialog && dialog.querySelector('[data-voice-overview]');
+    var select = nativeSelect();
+    if (!holder || !select) return;
+    var option = select.options[select.selectedIndex];
+    if (!option || !option.value && !option.textContent) {
+      holder.innerHTML = '<div class="voice-current-meta"><small>Current narrator</small><strong>Device default voice</strong></div>';
+      return;
+    }
+    var info = describe(option, '');
+    var detail = info.kind === 'kokoro' ? info.lang + ' · Kokoro AI' : [info.lang, info.tag].filter(Boolean).join(' · ');
+    var note = info.description ? '<small class="voice-current-desc">' + escHtml(info.description) + '</small>' : '';
+    holder.innerHTML = avatarHtml(info, 0, 'voice-current-avatar') +
+      '<div class="voice-current-meta"><small>Current narrator</small><strong data-voice-current-name>' + escHtml(info.name) + '</strong>' +
+      '<span>' + escHtml(detail) + '</span>' + note + '</div>' +
+      '<span class="voice-current-badge">In use</span>';
+  }
+
+  function refreshSelection() {
+    if (!dialog) return;
+    var select = nativeSelect();
+    var applied = select ? select.value : '';
+    Array.prototype.forEach.call(dialog.querySelectorAll('[data-voice-row]'), function (row) {
+      var value = row.dataset.voiceRow;
+      var on = value === pending;
+      row.classList.toggle('is-selected', on);
+      row.classList.toggle('is-applied', value === applied);
+      var button = row.querySelector('[data-voice-select]');
+      if (button) button.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var picked = row.querySelector('.voice-row-picked');
+      if (picked) picked.innerHTML = on ? icon('check', 14) : '';
+    });
+    var apply = dialog.querySelector('[data-voice-picker-apply]');
+    if (apply) {
+      var changed = pending !== null && pending !== applied;
+      apply.textContent = changed ? 'Apply voice' : 'Done';
+      apply.classList.toggle('is-changed', changed);
+    }
+  }
+
+  function syncTrigger() {
+    var select = nativeSelect();
+    if (!select) return;
+    var option = select.options[select.selectedIndex];
+    var label = 'Choose a voice';
+    if (option) {
+      var info = describe(option, '');
+      label = info.tag === 'Device voice' ? info.name : info.name + ' · ' + info.tag.replace(/ · .*/, '');
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('[data-voice-current]'), function (node) {
+      node.textContent = label;
+    });
+  }
+
+  function open(button) {
+    var select = nativeSelect();
+    if (!select) return;
+    opener = button || null;
+    pending = select.value;
+    filterType = 'all';
+    previewMode = 'intro';
+    stopAllPreviews();
+    var sheet = ensureDialog();
+    var search = sheet.querySelector('[data-voice-search]');
+    if (search) search.value = '';
+    renderList();
+    updateModeButtons();
+    updateOverview();
+    refreshSelection();
+    syncTrigger();
+    setStatus('');
+    if (!sheet.open) sheet.showModal();
+    var selectedRow = sheet.querySelector('.voice-row.is-selected');
+    if (selectedRow && typeof selectedRow.scrollIntoView === 'function') selectedRow.scrollIntoView({ block: 'center' });
+    var closeButton = sheet.querySelector('[data-voice-picker-close]');
+    if (closeButton) closeButton.focus({ preventScroll: true });
+  }
+
+  function stopAllPreviews() {
+    previewToken++;
+    if (previewAudio) {
+      try {
+        previewAudio.pause();
+        previewAudio.removeAttribute('src');
+        previewAudio.load();
+      } catch (error) {}
+      previewAudio = null;
+    }
+    if (window.speechSynthesis && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+      window.speechSynthesis.cancel();
+    }
+    if (window.echoKokoro && typeof window.echoKokoro.stopPreview === 'function') window.echoKokoro.stopPreview();
+    previewingValue = '';
+    clearRowStates();
+    setStatus('');
+  }
+
+  function close() {
+    if (dialog && dialog.open) dialog.close();
+  }
+
+  function choose(value) {
+    var select = nativeSelect();
+    if (!select) return false;
+    if (select.value !== value) {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      // The change can be refused, for example when Kokoro setup is cancelled.
+      if (select.value !== value) {
+        syncTrigger();
+        setStatus('That voice was not applied. Choose another voice or try again.', true);
+        return false;
+      }
+    }
+    syncTrigger();
+    return true;
+  }
+
+  function applyVoice() {
+    var select = nativeSelect();
+    if (!select) return;
+    if (pending !== null && select.value !== pending && !choose(pending)) return;
+    pending = select.value;
+    close();
+  }
+
+  function setStatus(text, isError) {
+    var node = statusNode();
+    if (!node) return;
+    node.textContent = text || '';
+    node.classList.toggle('is-error', Boolean(text && isError));
+  }
+
+  function clearRowStates() {
+    if (!dialog) return;
+    Array.prototype.forEach.call(dialog.querySelectorAll('.voice-row-play'), function (button) {
+      button.classList.remove('is-loading', 'is-playing', 'is-error');
+      button.removeAttribute('aria-busy');
+      button.removeAttribute('aria-pressed');
+      var name = button.dataset.voiceName || 'voice';
+      button.setAttribute('aria-label', previewMode === 'common' ? 'Preview ' + name + ' with the same sentence' : 'Preview ' + name);
+      var iconNode = button.querySelector('.voice-row-play-icon');
+      if (iconNode) iconNode.innerHTML = icon('play', 15);
+      var state = button.querySelector('.voice-row-play-state');
+      if (state) state.textContent = '';
+    });
+  }
+
+  function markRow(value, phase) {
+    if (!dialog) return;
+    clearRowStates();
+    if (!value || !phase) return;
+    var button = playButton(value);
+    if (!button) return;
+    button.classList.add('is-' + phase);
+    var name = button.dataset.voiceName || 'voice';
+    if (phase === 'loading') button.setAttribute('aria-busy', 'true');
+    if (phase === 'playing') {
+      button.setAttribute('aria-pressed', 'true');
+      button.setAttribute('aria-label', 'Stop preview of ' + name);
+      var iconNode = button.querySelector('.voice-row-play-icon');
+      if (iconNode) iconNode.innerHTML = icon('pause', 15);
+    }
+  }
+
+  function deviceIntro(value) {
+    var select = nativeSelect();
+    var option = null;
+    if (select) {
+      for (var i = 0; i < select.options.length; i++) {
+        if (select.options[i].value === value) { option = select.options[i]; break; }
+      }
+    }
+    var info = option ? describe(option, '') : null;
+    var rawName = info ? info.name : (value || 'this voice');
+    var name = rawName.replace(/^(Microsoft|Google|Apple|Samsung|Android)\s+/i, '').split(/\s+-\s+/)[0].trim() || rawName;
+    var check = (rawName + ' ' + (info ? info.lang : '')).toLowerCase();
+    var british = /uk|british/.test(check) || /^en[-_]gb/i.test(info ? (info.lang || '') : '');
+    var trait;
+    if (british && /\bfemale\b/.test(check)) trait = 'I sound crisp, bright and British.';
+    else if (british && /\bmale\b/.test(check)) trait = 'I sound clear, calm and British.';
+    else if (/\b(david|mark|ryan|guy|male|george|james|daniel|thomas)\b/.test(check)) trait = 'I sound steady, clear and calm.';
+    else if (/\b(zira|hazel|susan|female|samantha|victoria|karen|moira|tessa|fiona|serena|kate)\b/.test(check)) trait = 'I sound warm, clear and friendly.';
+    else if (/\b(us english|american)\b|en[-_]us/i.test(check)) trait = 'I sound clear, friendly and American.';
+    else trait = 'I sound clear and natural on this device.';
+    return 'Hi, I\'m ' + name + '. ' + trait;
+  }
+
+  function devicePreview(value) {
+    var token = previewToken;
+    function current() { return dialog && dialog.open && token === previewToken && previewingValue === value; }
+    var synth = window.speechSynthesis;
+    if (!synth || typeof SpeechSynthesisUtterance !== 'function') {
+      setStatus('Voice previews are not available in this browser.', true);
+      markRow(value, 'error');
+      return;
+    }
+    var voices = [];
+    try { voices = (typeof voiceList !== 'undefined' && Array.isArray(voiceList) && voiceList.length) ? voiceList : synth.getVoices(); } catch (error) { voices = []; }
+    var voice = null;
+    for (var i = 0; i < voices.length; i++) {
+      if (voices[i].voiceURI === value || voices[i].name === value) { voice = voices[i]; break; }
+    }
+    var utterance = new SpeechSynthesisUtterance(previewMode === 'common' ? COMMON_SENTENCE : deviceIntro(value));
+    var speed = 1;
+    try { speed = Number(state.speed) || 1; } catch (error) { speed = 1; }
+    if (voice) utterance.voice = voice;
+    utterance.rate = speed;
+    utterance.onstart = function () {
+      if (!current()) return;
+      markRow(value, 'playing');
+      setStatus('Playing a short sample…');
+    };
+    utterance.onend = function () {
+      if (!current()) return;
+      previewingValue = '';
+      clearRowStates();
+      setStatus('');
+    };
+    utterance.onerror = function () {
+      if (!current()) return;
+      markRow(value, 'error');
+      setStatus('Could not play this sample. Please try again.', true);
+    };
+    markRow(value, 'loading');
+    setStatus('Loading sample…');
+    synth.speak(utterance);
+  }
+
+  function audioPreview(value, source, missingHint, onMissing) {
+    var token = previewToken;
+    function current() { return dialog && dialog.open && token === previewToken && previewingValue === value; }
+    var audio = new Audio(source);
+    audio.preload = 'auto';
+    previewAudio = audio;
+    var failed = false;
+    function fail() {
+      if (failed || !current()) return;
+      failed = true;
+      previewAudio = null;
+      try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (error) {}
+      if (typeof onMissing === 'function') { onMissing(); return; }
+      markRow(value, 'error');
+      setStatus(missingHint || 'Could not play this sample. Please try again.', true);
+    }
+    audio.addEventListener('playing', function () {
+      if (!current()) return;
+      markRow(value, 'playing');
+      setStatus(previewMode === 'common' ? 'Playing comparison sentence…' : 'Playing a short sample…');
+    });
+    audio.addEventListener('ended', function () {
+      if (!current()) return;
+      previewingValue = '';
+      previewAudio = null;
+      clearRowStates();
+      setStatus('');
+    });
+    audio.addEventListener('error', fail);
+    markRow(value, 'loading');
+    setStatus('Loading sample…');
+    try {
+      var attempt = audio.play();
+      if (attempt && typeof attempt.catch === 'function') attempt.catch(fail);
+    } catch (error) { fail(); }
+  }
+
+  function playVoice(value) {
+    if (!value) return;
+    if (!dialog || !dialog.open) return;
+    var active = previewingValue === value ? playButton(value) : null;
+    if (active && (active.classList.contains('is-playing') || active.classList.contains('is-loading'))) {
+      stopAllPreviews();
+      return;
+    }
+    // Only one preview plays at a time, and previewing never changes the selection.
+    stopAllPreviews();
+    previewingValue = value;
+    if (/^cloud:/.test(value)) {
+      previewingValue = '';
+      setStatus('Previews are not available for Google narration voices.', true);
+      return;
+    }
+    if (/^kokoro:/.test(value)) {
+      var source = previewMode === 'common' ? KOKORO_COMMON_SAMPLES[value] : KOKORO_SAMPLES[value];
+      if (!source) {
+        previewingValue = '';
+        markRow(value, 'error');
+        setStatus('This voice has no preview sample yet.', true);
+        return;
+      }
+      if (previewMode === 'common') {
+        var btn = playButton(value);
+        var label = btn && btn.dataset.voiceName ? btn.dataset.voiceName : 'this voice';
+        audioPreview(value, source, '', function () {
+          // If the prerecorded comparison MP3 is missing, only synthesize live when Kokoro is already loaded.
+          if (window.echoKokoro && typeof window.echoKokoro.isReady === 'function' && window.echoKokoro.isReady()) {
+            markRow(value, 'loading');
+            setStatus('Generating comparison sentence with loaded Kokoro model…');
+            window.echoKokoro.preview(value, COMMON_SENTENCE, {
+              onPlay: function () { if (dialog && dialog.open && previewingValue === value) { markRow(value, 'playing'); setStatus('Playing comparison sentence…'); } },
+              onEnd: function () { if (dialog && dialog.open && previewingValue === value) { previewingValue = ''; clearRowStates(); setStatus(''); } },
+              onError: function () { if (dialog && dialog.open && previewingValue === value) { markRow(value, 'error'); setStatus('Could not generate the comparison sentence. Please try again.', true); } }
+            });
+            return;
+          }
+          previewingValue = '';
+          markRow(value, 'error');
+          setStatus('Same-sentence clip for ' + label + ' is not bundled yet. Switch to Introduction to preview without downloading Kokoro.', true);
+        });
+        return;
+      }
+      audioPreview(value, source, 'Could not play this sample. Please try again.');
+      return;
+    }
+    devicePreview(value);
+  }
+
+  document.addEventListener('click', function (event) {
+    if (!event.target || typeof event.target.closest !== 'function') return;
+    var openButton = event.target.closest('[data-voice-picker-open]');
+    if (openButton) { open(openButton); return; }
+    if (!dialog || !dialog.contains(event.target)) return;
+    if (event.target.closest('[data-voice-picker-close]')) { close(); return; }
+    if (event.target.closest('[data-voice-picker-apply]')) { applyVoice(); return; }
+    var filterButton = event.target.closest('[data-voice-filter]');
+    if (filterButton) {
+      if (previewingValue) stopAllPreviews();
+      filterType = filterButton.dataset.voiceFilter || 'all';
+      renderList();
+      updateModeButtons();
+      return;
+    }
+    var modeButton = event.target.closest('[data-voice-mode]');
+    if (modeButton) {
+      var nextMode = modeButton.dataset.voiceMode === 'common' ? 'common' : 'intro';
+      if (nextMode === previewMode) return;
+      if (previewingValue) stopAllPreviews();
+      previewMode = nextMode;
+      renderList();
+      updateModeButtons();
+      return;
+    }
+    var play = event.target.closest('[data-voice-play]');
+    if (play) { playVoice(play.dataset.voicePlay); return; }
+    var pick = event.target.closest('[data-voice-select]');
+    if (pick) {
+      var value = pick.dataset.voiceSelect;
+      if (value === pending) return;
+      stopAllPreviews();
+      pending = value;
+      refreshSelection();
+    }
+  });
+
+  document.addEventListener('change', function (event) {
+    var target = event.target;
+    if (!target || target.id !== 'reader-voice') return;
+    syncTrigger();
+    if (dialog && dialog.open) { updateOverview(); refreshSelection(); }
+  });
+
+  window.echoVoicePicker = {
+    open: function () { open(document.querySelector('[data-voice-picker-open]')); },
+    close: close,
+    sync: syncTrigger
+  };
+})();

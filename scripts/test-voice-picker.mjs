@@ -1,0 +1,271 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const pickerSource = fs.readFileSync('web-app/reader-voice-picker.js', 'utf8');
+
+const kokoroIds = [
+  ['kokoro:af_heart', 'Kokoro · Heart (US English)'],
+  ['kokoro:af_bella', 'Kokoro · Bella (US English)'],
+  ['kokoro:af_nicole', 'Kokoro · Nicole (US English)'],
+  ['kokoro:af_sarah', 'Kokoro · Sarah (US English)'],
+  ['kokoro:af_sky', 'Kokoro · Sky (US English)'],
+  ['kokoro:am_adam', 'Kokoro · Adam (US English)'],
+  ['kokoro:am_echo', 'Kokoro · Echo (US English)'],
+  ['kokoro:am_michael', 'Kokoro · Michael (US English)'],
+  ['kokoro:bf_emma', 'Kokoro · Emma (UK English)'],
+  ['kokoro:bf_alice', 'Kokoro · Alice (UK English)'],
+  ['kokoro:bf_lily', 'Kokoro · Lily (UK English)'],
+  ['kokoro:bm_daniel', 'Kokoro · Daniel (UK English)'],
+  ['kokoro:bm_george', 'Kokoro · George (UK English)'],
+  ['kokoro:bm_lewis', 'Kokoro · Lewis (UK English)']
+];
+
+const listeners = new Map();
+function addListener(target, type, fn) {
+  const key = target + ':' + type;
+  if (!listeners.has(key)) listeners.set(key, []);
+  listeners.get(key).push(fn);
+}
+function fire(target, type, event = {}) {
+  for (const fn of listeners.get(target + ':' + type) || []) fn(event);
+}
+
+class FakeClassList {
+  constructor() { this.set = new Set(); }
+  add(...names) { names.forEach(n => this.set.add(n)); }
+  remove(...names) { names.forEach(n => this.set.delete(n)); }
+  toggle(name, force) {
+    if (force === undefined) { if (this.set.has(name)) { this.set.delete(name); return false; } this.set.add(name); return true; }
+    if (force) this.set.add(name); else this.set.delete(name);
+    return force;
+  }
+  contains(name) { return this.set.has(name); }
+}
+
+function makeEl(tag = 'div') {
+  const attrs = new Map();
+  const elListeners = new Map();
+  const el = {
+    tagName: tag.toUpperCase(),
+    id: '',
+    className: '',
+    innerHTML: '',
+    textContent: '',
+    value: '',
+    hidden: false,
+    open: false,
+    dataset: {},
+    classList: new FakeClassList(),
+    children: [],
+    style: {},
+    setAttribute(k, v) { attrs.set(k, String(v)); },
+    getAttribute(k) { return attrs.get(k) || null; },
+    removeAttribute(k) { attrs.delete(k); },
+    addEventListener(type, fn) {
+      if (!elListeners.has(type)) elListeners.set(type, []);
+      elListeners.get(type).push(fn);
+    },
+    dispatchEvent(evt) {
+      for (const fn of elListeners.get(evt.type) || []) fn(evt);
+    },
+    focus() {},
+    scrollIntoView() {},
+    contains() { return true; },
+    showModal() { this.open = true; },
+    close() { this.open = false; this.dispatchEvent({ type: 'close' }); },
+    querySelector(sel) {
+      if (sel === '[data-voice-picker-status]') return statusEl;
+      if (sel === '[data-voice-list]') return listEl;
+      if (sel === '[data-voice-overview]') return overviewEl;
+      if (sel === '[data-voice-filters]') return filtersEl;
+      if (sel === '[data-voice-search]') return searchEl;
+      if (sel === '[data-voice-picker-apply]') return applyEl;
+      if (sel === '[data-voice-picker-close]') return closeEl;
+      if (sel === '.voice-row.is-selected') return null;
+      const playMatch = sel.match(/^\[data-voice-play="([^"]+)"\]$/);
+      if (playMatch) {
+        const key = playMatch[1].replace(/\\/g, '');
+        return playButtons.get(key) || null;
+      }
+      if (sel === '.voice-row-play-icon') return iconEl;
+      if (sel === '.voice-row-play-state') return stateEl;
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (sel === '[data-voice-mode]') return modeButtons;
+      if (sel === '[data-voice-row]') return [];
+      if (sel === '.voice-row-play') return [...playButtons.values()];
+      return [];
+    }
+  };
+  return el;
+}
+
+const statusEl = makeEl('span');
+const listEl = makeEl('div');
+const overviewEl = makeEl('section');
+const filtersEl = makeEl('div');
+const searchEl = makeEl('input');
+const applyEl = makeEl('button');
+const closeEl = makeEl('button');
+const iconEl = makeEl('span');
+const stateEl = makeEl('span');
+const modeButtons = [
+  Object.assign(makeEl('button'), { dataset: { voiceMode: 'intro' } }),
+  Object.assign(makeEl('button'), { dataset: { voiceMode: 'common' } })
+];
+const playButtons = new Map();
+for (const [id, label] of kokoroIds) {
+  const b = makeEl('button');
+  b.dataset = { voicePlay: id, voiceName: label.split(' · ')[1].split(' (')[0] };
+  b.querySelector = s => s === '.voice-row-play-icon' ? iconEl : s === '.voice-row-play-state' ? stateEl : null;
+  playButtons.set(id, b);
+}
+
+const options = kokoroIds.map(([value, textContent]) => ({ tagName: 'OPTION', value, textContent }));
+options.push({ tagName: 'OPTION', value: 'device-en', textContent: 'Samantha · en-US' });
+const selectEl = {
+  id: 'reader-voice',
+  value: 'kokoro:af_bella',
+  selectedIndex: 1,
+  options,
+  children: [
+    { tagName: 'OPTGROUP', label: 'Kokoro AI · On device', children: options.slice(0, 14) },
+    { tagName: 'OPTGROUP', label: 'Device voices', children: options.slice(14) }
+  ],
+  dispatchEvent(evt) {
+    if (evt.type === 'change') this.selectedIndex = this.options.findIndex(o => o.value === this.value);
+  }
+};
+
+const createdAudios = [];
+class FakeAudio {
+  constructor(src) {
+    this.src = src;
+    this.preload = '';
+    this.paused = true;
+    this.handlers = new Map();
+    createdAudios.push(this);
+  }
+  addEventListener(type, fn) {
+    if (!this.handlers.has(type)) this.handlers.set(type, []);
+    this.handlers.get(type).push(fn);
+  }
+  emit(type) { for (const fn of this.handlers.get(type) || []) fn(); }
+  play() { this.paused = false; return Promise.resolve(); }
+  pause() { this.paused = true; }
+  removeAttribute() { this.src = ''; }
+  load() {}
+}
+
+let synthCalls = [];
+let synthCancels = 0;
+let kokoroPreviewCalls = [];
+let kokoroReady = false;
+
+const context = {
+  CSS: { escape: s => s.replace(/:/g, '\\:') },
+  Event: class { constructor(type) { this.type = type; } },
+  Audio: FakeAudio,
+  uiIcon: name => '<i data-icon="' + name + '"></i>',
+  state: { speed: 1 },
+  speechSynthesis: {
+    speaking: false,
+    pending: false,
+    cancel() { synthCancels++; this.speaking = false; this.pending = false; },
+    getVoices() { return [{ voiceURI: 'device-en', name: 'Samantha', lang: 'en-US' }]; },
+    speak(u) { synthCalls.push(u); this.speaking = true; }
+  },
+  SpeechSynthesisUtterance: class { constructor(text) { this.text = text; this.rate = 1; } },
+  echoKokoro: {
+    isReady: () => kokoroReady,
+    stopPreview() {},
+    preview(voice, text, hooks) { kokoroPreviewCalls.push({ voice, text }); hooks?.onPlay?.(); }
+  },
+  document: {
+    body: { appendChild(el) { context._dialog = el; } },
+    querySelector(sel) {
+      if (sel === '#reader-voice') return selectEl;
+      if (sel === '[data-voice-picker-open]') return makeEl('button');
+      return null;
+    },
+    querySelectorAll() { return []; },
+    createElement: makeEl,
+    addEventListener(type, fn) { addListener('doc', type, fn); }
+  },
+  console, Promise, Map, Set, Array, Object, String, Number, Boolean, RegExp
+};
+context.window = context;
+vm.createContext(context);
+vm.runInContext(pickerSource, context);
+
+// 1. All 14 Kokoro voices render with personality traits & recommended uses.
+context.echoVoicePicker.open();
+for (const [id] of kokoroIds) {
+  assert.ok(listEl.innerHTML.includes(id), 'List includes ' + id);
+  const sampleFile = 'web-app/voice-samples/' + id.replace(':', '-') + '.mp3';
+  assert.ok(fs.existsSync(sampleFile), 'Bundled intro sample exists: ' + sampleFile);
+}
+assert.ok(listEl.innerHTML.includes('Storytelling, novels &amp; evening reading'), 'Bella has storytelling/evening description');
+assert.ok(listEl.innerHTML.includes('Academic, professional &amp; educational'), 'Michael has academic/professional description');
+assert.ok(listEl.innerHTML.includes('News, articles &amp; informative non-fiction'), 'Daniel has news/articles description');
+assert.ok(overviewEl.innerHTML.includes('Calm, soft and relaxed'), 'Current narrator overview shows Bella description');
+
+// 2. Intro preview plays on first click without loading Kokoro model; switching stops previous preview.
+function clickClosest(map) {
+  fire('doc', 'click', {
+    target: { closest(sel) { return map[sel] || null; } }
+  });
+}
+clickClosest({ '[data-voice-play]': playButtons.get('kokoro:af_bella') });
+assert.equal(createdAudios.length, 1);
+assert.equal(createdAudios[0].src, 'voice-samples/kokoro-af_bella.mp3?v=3');
+assert.equal(kokoroPreviewCalls.length, 0, 'Intro preview never invokes Kokoro model');
+createdAudios[0].emit('playing');
+assert.ok(playButtons.get('kokoro:af_bella').classList.contains('is-playing'));
+
+// Switch to Adam — Bella must stop immediately (no overlapping audio).
+clickClosest({ '[data-voice-play]': playButtons.get('kokoro:am_adam') });
+assert.equal(createdAudios[0].paused, true, 'Previous preview is paused');
+assert.equal(createdAudios[0].src, '', 'Previous preview src is cleared');
+assert.equal(createdAudios[1].src, 'voice-samples/kokoro-am_adam.mp3?v=3');
+assert.ok(!playButtons.get('kokoro:af_bella').classList.contains('is-playing'));
+
+// 3. Same-sentence comparison mode: honest error when MP3 missing & model not loaded.
+clickClosest({ '[data-voice-mode]': modeButtons[1] });
+assert.equal(createdAudios[1].paused, true, 'Switching mode stops current preview');
+clickClosest({ '[data-voice-play]': playButtons.get('kokoro:af_bella') });
+const commonAttempt = createdAudios[2];
+assert.equal(commonAttempt.src, 'voice-samples/kokoro-af_bella-common.mp3?v=1');
+commonAttempt.emit('error');
+assert.equal(kokoroPreviewCalls.length, 0, 'Missing common MP3 must NOT force a Kokoro download');
+assert.ok(statusEl.textContent.includes('not bundled yet'), 'Clear honest status message shown');
+assert.ok(statusEl.classList.contains('is-error'));
+assert.ok(playButtons.get('kokoro:af_bella').classList.contains('is-error'));
+
+// 4. Same-sentence comparison mode: uses live Kokoro preview if model is ALREADY loaded.
+kokoroReady = true;
+clickClosest({ '[data-voice-play]': playButtons.get('kokoro:af_heart') });
+createdAudios[3].emit('error');
+assert.equal(kokoroPreviewCalls.length, 1);
+assert.equal(kokoroPreviewCalls[0].voice, 'kokoro:af_heart');
+assert.equal(kokoroPreviewCalls[0].text, 'A quiet mind makes room for new ideas. This is EchoReader.');
+assert.ok(playButtons.get('kokoro:af_heart').classList.contains('is-playing'));
+
+// 5. Device voice comparison does NOT call speechSynthesis.cancel() unnecessarily when idle.
+const cancelsBefore = synthCancels;
+const devBtn = Object.assign(makeEl('button'), { dataset: { voicePlay: 'device-en', voiceName: 'Samantha' } });
+playButtons.set('device-en', devBtn);
+clickClosest({ '[data-voice-play]': devBtn });
+assert.equal(synthCancels, cancelsBefore, 'Avoids unnecessary cancel() before first speak()');
+assert.equal(synthCalls.length, 1);
+assert.equal(synthCalls[0].text, 'A quiet mind makes room for new ideas. This is EchoReader.');
+
+// 6. All 14 intro sample files are non-empty MP3s.
+for (const [id] of kokoroIds) {
+  const size = fs.statSync('web-app/voice-samples/' + id.replace(':', '-') + '.mp3').size;
+  assert.ok(size > 10000, 'Sample file is real audio: ' + id + ' (' + size + ' bytes)');
+}
+
+console.log('Voice picker tests passed: 14 Kokoro voices & descriptions, bundled intro MP3s, first-click preview without model download, no overlapping audio, honest missing same-sentence handling, loaded-model fallback, and idle speechSynthesis guard.');

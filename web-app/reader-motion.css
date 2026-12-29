@@ -98,6 +98,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .reader-ui .home-shelf-track { transition: transform 520ms cubic-bezier(.22, .61, .36, 1); }
   .reader-ui .bottom-nav a.active .ui-icon {
     animation: reader-tab-select 280ms ease-out;
   }
