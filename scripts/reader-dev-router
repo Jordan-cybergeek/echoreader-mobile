@@ -37,9 +37,9 @@ foreach ($segments as $segment) {
 
 if (str_starts_with($path, '/api/')) {
     $publicApi = [
-        'account_admin.php', 'activity.php', 'admin_features.php', 'admin.php',
-        'ai.php', 'auth.php', 'contact.php', 'data.php', 'unsplash.php', 'google_auth.php',
-        'messages.php', 'notifications.php', 'recovery.php',
+        'account_admin.php', 'activity.php', 'admin_features.php', 'admin_memberships.php', 'admin.php',
+        'ai.php', 'auth.php', 'billing.php', 'contact.php', 'data.php', 'unsplash.php', 'google_auth.php',
+        'messages.php', 'notifications.php', 'recovery.php', 'subscriptions.php',
     ];
     $name = substr($path, strlen('/api/'));
     if (!in_array($name, $publicApi, true)) {
@@ -92,13 +92,38 @@ $types = [
     'wav' => 'audio/wav',
 ];
 $extension = strtolower((string)pathinfo($target, PATHINFO_EXTENSION));
-if (!isset($types[$extension])) {
+if (!isset($types[$extension]) || ($extension === 'json' && strtolower((string)basename($target)) !== 'manifest.json')) {
     router_reply(403, 'Not available.');
 }
+$size = (int)filesize($target);
+$isMedia = str_starts_with($types[$extension], 'audio/');
 header('Content-Type: ' . $types[$extension]);
-header('Content-Length: ' . (string)filesize($target));
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
+if ($isMedia) {
+    header('Accept-Ranges: bytes');
+    $range = (string)($_SERVER['HTTP_RANGE'] ?? '');
+    if ($range !== '' && preg_match('/^bytes=(\d*)-(\d*)$/', $range, $m) === 1) {
+        $start = $m[1] !== '' ? (int)$m[1] : 0;
+        $end = $m[2] !== '' ? min($size - 1, (int)$m[2]) : $size - 1;
+        if ($start >= 0 && $end >= $start && $start < $size) {
+            $length = $end - $start + 1;
+            http_response_code(206);
+            header('Content-Range: bytes ' . $start . '-' . $end . '/' . $size);
+            header('Content-Length: ' . (string)$length);
+            if ($method === 'GET') {
+                $fh = fopen($target, 'rb');
+                if ($fh !== false) {
+                    fseek($fh, $start);
+                    echo fread($fh, $length);
+                    fclose($fh);
+                }
+            }
+            exit;
+        }
+    }
+}
+header('Content-Length: ' . (string)$size);
 if ($method === 'GET') {
     readfile($target);
 }

@@ -124,7 +124,7 @@ view.innerHTML=(renders[page]||homePage)();
 if(page==='pricing'&&typeof window.mountMembershipPage==='function')setTimeout(function(){window.mountMembershipPage()},0);
 mountHomeShelfCarousel();
 if(enteringPlans)view.firstElementChild.dataset.motion='enter';
-if(page==='admin')mountAdminFeaturePanels();else if(currentUser&&!userCan('platform.sync'))view.insertAdjacentHTML('afterbegin','<div class="account-restriction-banner" role="status">This account has restricted, read-only access. Contact support if you need more permissions.</div>');renderAvatar();renderPlayer();if(typeof mountLibraryActions==='function')mountLibraryActions();if(typeof mountReaderNotifications==='function')mountReaderNotifications();mountUserNotifications();mountUiSoundSettings();if(typeof mountReaderAppearance==='function')mountReaderAppearance();if(typeof mountReaderTour==='function')mountReaderTour();if(page==='read'){readerRouted=true;openReader(decodeURIComponent(location.hash.split('/')[1]||''))};if(page==='admin')loadAdminDashboard(adminCurrentPage);}
+if(page==='admin')mountAdminFeaturePanels();else if(currentUser&&!userCan('platform.sync'))view.insertAdjacentHTML('afterbegin','<div class="account-restriction-banner" role="status">This account has restricted, read-only access. Contact support if you need more permissions.</div>');renderAvatar();renderPlayer();if(typeof mountLibraryActions==='function')mountLibraryActions();if(typeof mountReaderNotifications==='function')mountReaderNotifications();mountUserNotifications();mountUiSoundSettings();if(typeof mountReaderAppearance==='function')mountReaderAppearance();if(typeof mountReaderTour==='function')mountReaderTour();if(page==='books'&&window.echoAudiobook){window.echoAudiobook.applyOfflineBadges?.();window.echoAudiobook.refreshOfflineMap?.()}if(page==='read'){readerRouted=true;openReader(decodeURIComponent(location.hash.split('/')[1]||''))};if(page==='admin')loadAdminDashboard(adminCurrentPage);}
 function readerRoute(){return '<div class="page"><div class="empty">Opening your reader…</div></div>'}
 function heading(kicker,title,sub=''){return `<div class="eyebrow">${kicker}</div><h1>${title}</h1>${sub?`<p class="subtle">${sub}</p>`:''}`}
 function greeting(date=new Date()){const h=date.getHours();return h<12?'Good morning':h<18?'Good afternoon':'Good evening'}
@@ -451,7 +451,7 @@ function homePage(){
 }
 function booksPage(){
  const allBooks=Array.isArray(state.books)?state.books:[];
- const filtered=allBooks.filter(book=>activeFilter==='All'||(activeFilter==='In progress'?Number(book.progress)>0&&Number(book.progress)<100:activeFilter==='Saved'?(state.savedBookIds||[]).includes(book.id):state.favorites.includes(book.id)));
+ const filtered=allBooks.filter(book=>activeFilter==='All'||(activeFilter==='In progress'?Number(book.progress)>0&&Number(book.progress)<100:activeFilter==='Downloaded'?Boolean(window.echoAudiobook?.offlineStatus?.(book.id)):activeFilter==='Saved'?(state.savedBookIds||[]).includes(book.id):state.favorites.includes(book.id)));
  const books=filtered.slice().sort((a,b)=>{
   if(activeSort==='progress')return (Number(b.progress)||0)-(Number(a.progress)||0)||String(a.title||'').localeCompare(String(b.title||''));
   if(activeSort==='recent')return allBooks.indexOf(a)-allBooks.indexOf(b);
@@ -465,7 +465,7 @@ function booksPage(){
   <div class="library-toolbar"><button class="btn primary" type="button" data-import>${uiIcon('plus',17)} Add a book</button><span>EPUB, TXT, Markdown and text-based PDF</span></div>
   <section class="library-collection" aria-labelledby="library-title">
    <div class="library-section-heading"><div><h2 id="library-title">Your collection</h2><span>${books.length} ${books.length===1?'title':'titles'}</span></div><button class="btn library-sort" type="button" data-sort data-next-sort="${nextSort}">${uiIcon('sliders',16)} Sort: ${sortLabel}</button></div>
-   <div class="filters" role="group" aria-label="Filter library">${['All','In progress','Favorites','Saved'].map(filter=>`<button type="button" class="chip ${activeFilter===filter?'active':''}" data-filter="${filter}" aria-pressed="${activeFilter===filter}">${filter}</button>`).join('')}</div>
+   <div class="filters" role="group" aria-label="Filter library">${['All','In progress','Favorites','Saved','Downloaded'].map(filter=>`<button type="button" class="chip ${activeFilter===filter?'active':''}" data-filter="${filter}" aria-pressed="${activeFilter===filter}">${filter}</button>`).join('')}</div>
    ${books.length?`<div class="grid books">${books.map(card).join('')}</div>`:`<div class="library-empty"><span>${uiIcon(activeFilter==='All'?'library':'search',26)}</span><strong>${activeFilter==='All'?'Your library is empty':'No books in this view'}</strong><p>${activeFilter==='All'?'Add a book to begin reading and listening.':'Try another filter or add a book to your collection.'}</p>${activeFilter==='All'?`<button class="btn primary" type="button" data-import>${uiIcon('plus',17)} Add a book</button>`:''}</div>`}
   </section>
  </div>`;

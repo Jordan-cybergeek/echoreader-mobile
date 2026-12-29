@@ -1,13 +1,29 @@
 # EchoReader — Development Progress & Handover
 
-Last updated: 2026-12-29 (Session 2 — Playback, Narrator-Specific Storage & Voice Picker Refinement)
+Last updated: 2026-12-29 (Session 3 — Launch Fixes, Loudness Normalization, Text Preprocessing, Offline Library UX & SW Update Prompt)
 
 ## 1. Git & Integration Status (No Push / No Deploy)
 
 - **Backup branch (pre-integration):** `backup/main-before-integration` → `e41e462`
 - **Local checkpoint branch:** `checkpoint/local-audiobook-work` → `6b9e6f1`
-- **Integration branch (active):** `integration/audiobook-plus-v2` (branched from `origin/main` `8b7684c`, merged `6b9e6f1` at `28e859b`, followed by `1d96de1` and this session's local checkpoint).
+- **Integration branch (active):** `integration/audiobook-plus-v2` (branched from `origin/main` `8b7684c`)
+- **Remote SSL check (Phase 1):** Using Windows native TLS (`git -c http.sslbackend=schannel ls-remote origin HEAD`) succeeded cleanly with SSL verification intact and confirmed `origin/main` is still at `8b7684c65385d96bacba6f4d2b8ed0c10ac1a0f1` (no newer commits on GitHub). Tip: run `git config --global http.sslbackend schannel` if you want Git to always use Windows trusted root certificates.
 - No files under `api/`, `android-live/`, or payment/membership code were modified. No push or Hostinger deploy was performed.
+
+## 2. Phase 1–10 Status Summary
+
+| Phase | Task | Status | Evidence / Notes |
+| --- | --- | --- | --- |
+| 1 | Manifest path & V2 dev router | **Fully implemented and tested** | Added [web-app/manifest.json](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/web-app/manifest.json), switched `index.html` links to relative paths (`manifest.json`, `icons/...`), added `billing.php`, `subscriptions.php`, `admin_memberships.php` + `.json` (`manifest.json` only) + HTTP `206` byte-range audio serving to [scripts/reader-dev-router](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/scripts/reader-dev-router) and [scripts/serve-reader-preview.mjs](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/scripts/serve-reader-preview.mjs). Verified via `test-reader-app-router.mjs` (all V2 endpoints fail closed cleanly without DB config). Staging DB payment QA remains pending. |
+| 2 | Multi-threaded WASM & COOP/COEP | **Research completed (not enabled globally)** | External origins audit: `cdn.jsdelivr.net`, `cdnjs.cloudflare.com`, `fonts.googleapis.com`, `fonts.gstatic.com`, `unsplash.com`. Enabling global `COOP: same-origin` + `COEP: require-corp` can break Google Sign-In popups, payment redirects, and third-party CDN assets; `COEP: credentialless` lacks support on older Safari/iOS WebViews. Single-threaded WASM + cache-only helper worker on `>= 6` cores / `>= 8 GB` RAM remains the safe default until tested on staging. |
+| 3 | Cross-voice loudness normalization | **Fully implemented and tested** | Measured active speech RMS across all 14 Kokoro common WAVs (`0.080` `am_michael` to `0.144` `am_adam`, mean `0.1048`). Added gentle 70%-blended `VOICE_GAINS` clamped to `[0.75, 1.35]` + peak limiting (`0.98` ceiling) inside `normalizeAndLimit()` in [web-app/reader-kokoro.js](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/web-app/reader-kokoro.js) — zero regeneration of downloaded recordings needed. Human listening check recommended. |
+| 4 | First-time listening | **Partially implemented** | Cached books bypass the `confirm()` prompt via `allow(bookId)` and play immediately without waiting for uncached passages (`fromCache: true`). Optional pre-seeded starter audio or a `Download Chapter 1` card cue can be added once starter audio licensing & bundle budget are finalized. |
+| 5 | Offline Library badges & filter | **Fully implemented and tested** | Added `refreshOfflineMap()`, `offlineStatus()`, and `applyOfflineBadges()` in [web-app/reader-audiobook.js](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/web-app/reader-audiobook.js) (strictly verified against Cache Storage & account-isolated), subtle `Offline · <Narrator>` / `Partial · % · <Narrator>` notes on `.book-card`, and a `Downloaded` filter chip in `booksPage()`. Verified in unit tests and Chrome. |
+| 6 | Service Worker update notification | **Fully implemented and tested** | Updated [web-app/sw.js](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/web-app/sw.js) (`echoreader-shell-v4`) so updates wait instead of calling `skipWaiting()` when an active worker exists. Added lightweight `Update ready — Refresh` / `Later` toast in [web-app/app-start.js](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/web-app/app-start.js) that warns before interrupting active narration/downloads and preserves all `echoreader-kokoro-audio-*` caches. |
+| 7 | Voice sample MP3 optimization | **Partially implemented** | All 28 previews (14 intro MP3s + 14 same-sentence WAVs, 3.31 MB) verified working via `Audio` and Web Audio `decodeAudioData` with automatic MP3 → Web Audio → WAV fallback. MP3 transcoding of the 14 WAVs waits for a local `ffmpeg` / `lameenc` binary. |
+| 8 | Narration text preprocessing | **Fully implemented and tested** | Expanded `spokenText()` in [web-app/reader-kokoro.js](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/web-app/reader-kokoro.js) (without altering displayed book text/offsets): Roman numerals (`Chapter IV` → `Chapter 4`), currencies (`$`, `£`, `€`), em/en-dash pauses, `St.`, `Jr.`, `Sr.`, `No.`, `approx.`, `dept.`, `vs.`, `etc.`, and `2000`–`2009` years. Covered by `scripts/test-kokoro.mjs`. |
+| 9 | Real-device Android offline testing | **Unverified (manual QA required)** | Follow the 13-step Android checklist: Sign in → import book → select narrator → download passages/chapter → force-close app → airplane mode → reopen → open book → resume playback → change speed → verify progress persists → reconnect → verify progress syncs. |
+| 10 | Multilingual & expressive narration | **Research completed (deferred)** | Standard offline Kokoro remains the free default. No paid APIs, new TTS engines, or membership entitlement changes were introduced. |
 
 ## 2. Completed in This Session (Verified)
 

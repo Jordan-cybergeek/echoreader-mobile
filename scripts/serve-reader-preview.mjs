@@ -19,6 +19,7 @@ const TYPES = new Map([
   ['.woff2', 'font/woff2'],
   ['.mp3', 'audio/mpeg'],
   ['.wav', 'audio/wav'],
+  ['.json', 'application/manifest+json; charset=utf-8'],
 ]);
 
 function isWithin(root, target) {
@@ -58,7 +59,12 @@ export function createReaderPreviewServer({ root = READER_ROOT } = {}) {
     }
 
     const file = path.resolve(resolvedRoot, ...(segments.length ? segments : ['preview.html']));
-    const contentType = TYPES.get(path.extname(file).toLowerCase());
+    const ext = path.extname(file).toLowerCase();
+    if (ext === '.json' && path.basename(file).toLowerCase() !== 'manifest.json') {
+      res.writeHead(403).end('This file is not part of the design preview.');
+      return;
+    }
+    const contentType = TYPES.get(ext);
     if (!contentType || !isWithin(resolvedRoot, file)) {
       res.writeHead(403).end('This file is not part of the design preview.');
       return;

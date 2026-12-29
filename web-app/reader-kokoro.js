@@ -43,6 +43,24 @@
     return approved;
   }
 
+  // Measured gentle loudness gains (70% blend toward mean speech RMS 0.1048, clamped [0.75, 1.35])
+  // so switching narrators avoids ~5 dB volume jumps without regenerating downloaded audio.
+  const VOICE_GAINS = Object.freeze({
+    af_bella: 1.052, af_heart: 1.089, af_nicole: 0.91, af_sarah: 0.952, af_sky: 1.159,
+    am_adam: 0.81, am_echo: 1.013, am_michael: 1.222,
+    bf_alice: 0.938, bf_emma: 0.941, bf_lily: 1.006,
+    bm_daniel: 1.001, bm_george: 0.984, bm_lewis: 1.145
+  });
+  function romanToInt(str) {
+    const map = { I: 1, V: 5, X: 10, L: 50, C: 100 };
+    const s = str.toUpperCase();
+    let total = 0;
+    for (let i = 0; i < s.length; i++) {
+      const cur = map[s[i]] || 0, next = map[s[i + 1]] || 0;
+      total += cur < next ? -cur : cur;
+    }
+    return total > 0 ? total : str;
+  }
   // Only the synthesizer sees this copy. Never edit the imported book or its offsets.
   function spokenText(raw){
     const text=raw
@@ -52,8 +70,25 @@
       .replace(/([a-z])-[ \t]*\r?\n[ \t]*(?=[a-z])/g,'$1-')
       .replace(/[“”]/g,'"').replace(/[‘’]/g,"'")
       .replace(/…/g,'...')
+      .replace(/\s*[—–]\s*/g,', ')
       .replace(/^\s*(?:page\s*)?\d{1,4}\s*$/gim,' ')
       .replace(/[\u2022\u25a0\u25aa\u25cf]+/g,'')
+      .replace(/\b(Chapter|Part|Book|Section|Act|Volume)\s+([IVXLC]{1,7})\b/gi,(_,kind,num)=>kind+' '+romanToInt(num))
+      .replace(/\$([0-9]+(?:,[0-9]{3})*)(?:\.([0-9]{2}))?\b/g,(_,whole,cents)=>{
+        const n=whole.replace(/,/g,'');
+        const unit=n==='1'?'dollar':'dollars';
+        return cents&&cents!=='00'?n+' '+unit+' and '+Number(cents)+' cents':n+' '+unit;
+      })
+      .replace(/£([0-9]+(?:,[0-9]{3})*)(?:\.([0-9]{2}))?\b/g,(_,whole,pence)=>{
+        const n=whole.replace(/,/g,'');
+        const unit=n==='1'?'pound':'pounds';
+        return pence&&pence!=='00'?n+' '+unit+' and '+Number(pence)+' pence':n+' '+unit;
+      })
+      .replace(/€([0-9]+(?:,[0-9]{3})*)(?:\.([0-9]{2}))?\b/g,(_,whole,cents)=>{
+        const n=whole.replace(/,/g,'');
+        const unit=n==='1'?'euro':'euros';
+        return cents&&cents!=='00'?n+' '+unit+' and '+Number(cents)+' cents':n+' '+unit;
+      })
       .replace(/\b(\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/g,'$1 $2 $3')
       .replace(/\b(\d)(st|nd|rd|th)\b/gi,'$1 $2')
       .replace(/\b2000\b/g,'two thousand')
@@ -62,6 +97,12 @@
       .replace(/\b(Mr|Mrs|Ms|Dr|Prof)\.(?=\s+[A-Z])/g,(_,title)=>({
         Mr:'Mister',Mrs:'Missus',Ms:'Miz',Dr:'Doctor',Prof:'Professor'
       })[title])
+      .replace(/\bSt\.(?=\s+[A-Z])/g,'Saint')
+      .replace(/\bJr\.(?=\s|$|[,;])/g,'Junior')
+      .replace(/\bSr\.(?=\s|$|[,;])/g,'Senior')
+      .replace(/\bNo\.\s*(?=\d)/g,'Number ')
+      .replace(/\bapprox\.(?=\s)/gi,'approximately')
+      .replace(/\bdept\.(?=\s)/gi,'department')
       .replace(/\bvs\.(?=\s)/gi,'versus')
       .replace(/\betc\.(?=\s|$)/gi,'etcetera')
       .replace(/\be\.g\.(?=\s)/gi,'for example')
@@ -628,22 +669,24 @@
     if(last-first<rate*0.08)return data;
     return {rate,samples:samples.subarray(Math.max(0,first-keep),Math.min(samples.length,last+keep))};
   }
-  // Prevent digital clipping if a synthesized passage exceeds full scale.
-  function preventClipping(samples){
+  // Apply per-voice gentle loudness normalization and prevent digital clipping.
+  function normalizeAndLimit(samples, voiceId){
+    const rawId=String(voiceId||'').replace(/^kokoro:/,'');
+    const targetGain=VOICE_GAINS[rawId]||1;
     let peak=0;
     for(let i=0;i<samples.length;i++){
-      const abs=Math.abs(samples[i]);
+      const abs=Math.abs(samples[i]*targetGain);
       if(abs>peak)peak=abs;
     }
-    if(peak<=0.98)return samples;
-    const gain=0.98/peak;
+    const gain=peak>0.98 ? targetGain*(0.98/peak) : targetGain;
+    if(Math.abs(gain-1)<0.005)return samples;
     const scaled=new Float32Array(samples.length);
     for(let i=0;i<samples.length;i++)scaled[i]=samples[i]*gain;
     return scaled;
   }
   function schedule(run,index,data){
     data=trimPadding(data);
-    const safeSamples=preventClipping(data.samples);
+    const safeSamples=normalizeAndLimit(data.samples,state.voice);
     const buffer=context.createBuffer(1,safeSamples.length,data.rate);
     buffer.copyToChannel(safeSamples,0);
     const node=context.createBufferSource();
@@ -936,6 +979,8 @@
   window.echoKokoro={prepareAll,chunksFrom,selected,waiting,syncStatus,allow,begin,stop,resume,preview:previewVoice,stopPreview,synthesize,
     approve:()=>{approved=true;},
     markBookCached,
+    voiceGains:VOICE_GAINS,
+    spokenText,
     isReady:()=>Boolean(worker),
     keyFor:audioKey,ownerId,cacheName,verifiedClip,clearAudioCache,
     busy:()=>Boolean(pending || session?.busy || (session && session.index<voiceQueue.length && queue.length<3)),

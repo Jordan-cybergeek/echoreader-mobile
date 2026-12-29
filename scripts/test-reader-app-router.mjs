@@ -57,10 +57,19 @@ try {
   assert.equal(invalid.status, 400);
   await invalid.arrayBuffer();
   // The intentional nonexistent config means no database is contacted.
-  const auth = await request('/api/auth.php?action=me');
-  assert.equal(auth.status, 503);
-  assert.match(auth.headers.get('content-type'), /application\/json/);
-  assert.equal(typeof (await auth.json()).error, 'string');
+  const manifest = await request('/manifest.json');
+  assert.equal(manifest.status, 200);
+  const manifestJson = await manifest.json();
+  assert.equal(manifestJson.start_url, './');
+  const rangeRes = await request('/voice-samples/kokoro-bf_lily.mp3', { headers: { Range: 'bytes=0-127' } });
+  assert.equal(rangeRes.status, 206);
+  assert.equal((await rangeRes.arrayBuffer()).byteLength, 128);
+  for (const api of ['/api/auth.php?action=me', '/api/billing.php', '/api/subscriptions.php', '/api/admin_memberships.php']) {
+    const res = await request(api);
+    assert.equal(res.status, 503, `${api} must route cleanly and fail closed without DB config`);
+    assert.match(res.headers.get('content-type'), /application\/json/);
+    assert.equal(typeof (await res.json()).error, 'string');
+  }
   console.log('Account router tests passed: real PHP login/static assets, API routing, HEAD/POST behavior, private/source/traversal denial and isolated missing-config response. No database or Google requests.');
 } finally {
   if (server.exitCode === null && !server.killed) server.kill();

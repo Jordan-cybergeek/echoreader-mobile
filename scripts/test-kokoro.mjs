@@ -377,3 +377,9 @@ cleanWorker.audio(0.1);
 await flush();
 cleanPlayer.echoKokoro.stop();
 console.log('Spoken text fixes for 2000-2009 years and vs./etc. passed.');
+
+// Verify Phase 8 text preprocessing & Phase 3 cross-voice loudness gains.
+assert.equal(cleanPlayer.echoKokoro.spokenText('Chapter IV — $25.50 at St. Jude, No. 3, £10, €5.25.'), 'Chapter 4, 25 dollars and 50 cents at Saint Jude, Number 3, 10 pounds, 5 euros and 25 cents.');
+assert.equal(cleanPlayer.echoKokoro.spokenText('I think approx. 2 lbs, dept. A, Jr.'), 'I think approximately 2 lbs, department A, Junior');
+assert.ok(cleanPlayer.echoKokoro.voiceGains.am_adam < cleanPlayer.echoKokoro.voiceGains.am_michael, 'Loudness gain balances Adam vs Michael');
+console.log('Phase 3 loudness gains and Phase 8 preprocessing tests passed.');

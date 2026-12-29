@@ -9,15 +9,19 @@
   var JOB_KEY = 'echoreader-audiobook-job-v2-';
   function ownerId() { return window.echoKokoro.ownerId(); }
   var owner = ownerId();
-  function syncOwner() {
+    function syncOwner() {
     if (owner === ownerId()) return;
     owner = ownerId();
     jobToken++;
     statsSerial++;
+    offlineScanSerial++;
+    offlineMap.clear();
+    offlineMapOwner = '';
     activeJob = panelStats = dialogBookId = null;
     planFallback.clear();
     closeStorage();
     updateIndicator();
+    applyOfflineBadges();
   }
   var MODEL_KEY = 'echoreader-kokoro-model-bytes-v1';
   var planCache = typeof WeakMap === 'function' ? new WeakMap() : null;
@@ -554,6 +558,7 @@
       if (job.done !== job.total) throw Error('Some saved audio is missing or unreadable');
       job.status = 'complete';
       scheduleStatsRefresh();
+      refreshOfflineMap();
       persistJob(job);
       emit();
       announce(job.total === job.plan.chunks.length ? 'Audiobook is ready offline.' : 'Selected chapters are ready offline.');
@@ -1312,10 +1317,119 @@
     return true;
   }
 
+  var offlineMap = new Map();
+  var offlineMapOwner = '';
+  var offlineScanSerial = 0;
+
+  async function refreshOfflineMap() {
+    var acct = ownerId();
+    var serial = ++offlineScanSerial;
+    var next = new Map();
+    try {
+      var cache = await openCache();
+      if (cache) {
+        var entries = await readCacheInfo(cache);
+        if (acct !== ownerId() || serial !== offlineScanSerial) return offlineMap;
+        var byBook = new Map();
+        entries.forEach(function (entry) {
+          if (!entry.bookId || !entry.bytes) return;
+          var list = byBook.get(entry.bookId) || [];
+          list.push(entry);
+          byBook.set(entry.bookId, list);
+        });
+        var value = app();
+        var books = value && Array.isArray(value.books) ? value.books : [];
+        for (var b = 0; b < books.length; b++) {
+          var book = books[b];
+          var list = byBook.get(book.id);
+          if (!list || !list.length) continue;
+          var plan = buildPlan(book);
+          if (!plan || !plan.chunks.length) continue;
+          var groups = new Map();
+          list.forEach(function (entry) {
+            var voice = entry.voice || '';
+            var kbps = Number(entry.kbps) || 64;
+            var speed = Number(entry.speed) || 1;
+            var id = voice + '|' + kbps + '|' + speed;
+            var g = groups.get(id) || { voice: voice, kbps: kbps, speed: speed, urls: new Set(), bytes: 0 };
+            g.urls.add(entry.url);
+            g.bytes += entry.bytes;
+            groups.set(id, g);
+          });
+          var best = null;
+          for (var g of groups.values()) {
+            var keys = keysForPlan(plan, g.voice, g.speed, g.kbps) || [];
+            var verified = 0;
+            for (var i = 0; i < keys.length; i++) {
+              if (g.urls.has(keys[i]) && await window.echoKokoro.verifiedClip(cache, keys[i])) verified++;
+            }
+            if (acct !== ownerId() || serial !== offlineScanSerial) return offlineMap;
+            if (!verified) continue;
+            var candidate = {
+              bookId: book.id,
+              voice: g.voice,
+              name: voiceNameFor(g.voice),
+              verified: verified,
+              total: plan.chunks.length,
+              full: verified === plan.chunks.length,
+              bytes: g.bytes,
+              percent: Math.min(100, Math.floor(verified / plan.chunks.length * 100))
+            };
+            if (!best || (candidate.full && !best.full) || (candidate.full === best.full && candidate.verified > best.verified)) {
+              best = candidate;
+            }
+          }
+          if (best) next.set(book.id, best);
+        }
+      }
+    } catch (ignore) {}
+    if (acct !== ownerId() || serial !== offlineScanSerial) return offlineMap;
+    offlineMap = next;
+    offlineMapOwner = acct;
+    applyOfflineBadges();
+    return offlineMap;
+  }
+
+  function offlineStatus(bookId) {
+    if (offlineMapOwner !== ownerId()) return null;
+    return offlineMap.get(bookId) || null;
+  }
+
+  function applyOfflineBadges() {
+    var cards = document.querySelectorAll('.book-card[data-open]');
+    Array.prototype.forEach.call(cards, function (el) {
+      var id = el.dataset.open;
+      var info = offlineStatus(id);
+      var existing = el.querySelector('.book-offline-note');
+      if (!info) {
+        if (existing) existing.remove();
+        return;
+      }
+      var label = info.full
+        ? 'Offline · ' + info.name
+        : 'Partial · ' + info.percent + '% · ' + info.name;
+      if (!existing) {
+        existing = document.createElement('div');
+        existing.className = 'book-offline-note';
+        var prog = el.querySelector('.progress');
+        if (prog && prog.parentNode === el) el.insertBefore(existing, prog);
+        else el.appendChild(existing);
+      }
+      existing.textContent = label;
+      existing.classList.toggle('is-full', Boolean(info.full));
+      existing.setAttribute('aria-label', info.full
+        ? 'Fully downloaded offline with ' + info.name
+        : info.percent + ' percent downloaded offline with ' + info.name);
+    });
+  }
+
   window.echoAudiobook = {
     openStorage: openStorage,
     closeStorage: closeStorage,
     checkNarratorSwitch: checkNarratorSwitch,
+    offlineStatus: offlineStatus,
+    refreshOfflineMap: refreshOfflineMap,
+    applyOfflineBadges: applyOfflineBadges,
     start: start,
     pause: pauseJob,
     resume: resumeJob,

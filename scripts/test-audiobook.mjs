@@ -391,3 +391,14 @@ assert.ok(deletedHeart > 0);
 assert.equal((await reloaded.collectStats('quiet')).bookBytes, 0);
 context.state.voice = 'kokoro:af_heart';
 console.log('Verified narrator-specific versions, preservation on voice switch, and per-narrator deletion.');
+
+// Verified offline summary map for Library badges and Downloaded filter.
+context.currentUser = { id: 3 };
+await reloaded.refreshOfflineMap();
+const longOffline = reloaded.offlineStatus('long');
+assert.ok(longOffline && longOffline.full === true, 'Completed download appears verified in offlineStatus');
+assert.equal(longOffline.name, 'Heart');
+assert.equal(longOffline.percent, 100);
+context.currentUser = { id: 1 };
+assert.equal(reloaded.offlineStatus('long'), null, 'Offline map is isolated per account');
+console.log('Verified offlineStatus map and per-account isolation for Library badges.');
