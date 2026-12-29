@@ -237,7 +237,7 @@ clickClosest({ '[data-voice-mode]': modeButtons[1] });
 assert.equal(createdAudios[1].paused, true, 'Switching mode stops current preview');
 clickClosest({ '[data-voice-play]': playButtons.get('kokoro:af_bella') });
 const commonAttempt = createdAudios[2];
-assert.equal(commonAttempt.src, 'voice-samples/kokoro-af_bella-common.mp3?v=1');
+assert.equal(commonAttempt.src, 'voice-samples/kokoro-af_bella-common.wav?v=1');
 commonAttempt.emit('error');
 assert.equal(kokoroPreviewCalls.length, 0, 'Missing common MP3 must NOT force a Kokoro download');
 assert.ok(statusEl.textContent.includes('not bundled yet'), 'Clear honest status message shown');
@@ -262,10 +262,12 @@ assert.equal(synthCancels, cancelsBefore, 'Avoids unnecessary cancel() before fi
 assert.equal(synthCalls.length, 1);
 assert.equal(synthCalls[0].text, 'A quiet mind makes room for new ideas. This is EchoReader.');
 
-// 6. All 14 intro sample files are non-empty MP3s.
+// 6. All 14 intro MP3s and all 14 same-sentence WAVs exist and contain real audio.
 for (const [id] of kokoroIds) {
   const size = fs.statSync('web-app/voice-samples/' + id.replace(':', '-') + '.mp3').size;
-  assert.ok(size > 10000, 'Sample file is real audio: ' + id + ' (' + size + ' bytes)');
+  assert.ok(size > 10000, 'Intro sample file is real audio: ' + id + ' (' + size + ' bytes)');
+  const commonSize = fs.statSync('web-app/voice-samples/' + id.replace(':', '-') + '-common.wav').size;
+  assert.ok(commonSize > 100000, 'Common comparison file is real audio: ' + id + ' (' + commonSize + ' bytes)');
 }
 
 console.log('Voice picker tests passed: 14 Kokoro voices & descriptions, bundled intro MP3s, first-click preview without model download, no overlapping audio, honest missing same-sentence handling, loaded-model fallback, and idle speechSynthesis guard.');

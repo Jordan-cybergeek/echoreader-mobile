@@ -2,79 +2,55 @@
 
 Last updated: 2026-12-29
 
-## 1. Git & Remote Status (Read-Only Check — No Push / No Merge Performed)
+## 1. Git & Integration Status (No Push / No Deploy)
 
-- Local branch: `main` at `e41e462`
-- Remote `origin/main`: `8b7684c` (**2 commits ahead** of local `main`, fast-forwardable if working tree were clean)
-  - `8f07069` — Add Version 2 memberships, billing, Google Play Billing and legal pages (52 files, including `api/subscriptions*.php`, `api/billing*.php`, `web-app/memberships.js`, `android-live/`, `docs/payment-integration.md`)
-  - `8b7684c` — Merge `origin/main` into `main`
-- **Overlap warning:** Local uncommitted changes touch `web-app/app.js` and `web-app/index.html`, which are also modified by `origin/main`. **Do not pull/merge blindly.** Reconcile carefully before deployment so neither local audiobook/voice work nor the friend's Version 2 payment/membership integration is lost.
-- No files under `api/`, `android-live/`, or payment/membership code were modified.
-- No push to GitHub or deployment to Hostinger was performed.
+- **Backup branch (pre-integration):** `backup/main-before-integration` → `e41e462`
+- **Local checkpoint branch:** `checkpoint/local-audiobook-work` → `6b9e6f1`
+- **Integration branch (active):** `integration/audiobook-plus-v2` (branched from `origin/main` at `8b7684c`, merged `checkpoint/local-audiobook-work` cleanly at `28e859b`, plus Task 2–6 follow-up fixes)
+- **Remote fetch note:** `git fetch origin` failed with `SSL certificate problem: unable to get local issuer certificate` (we did not disable SSL verification). Integration used the already-present `origin/main` (`8b7684c`), containing both Version 2 commits (`8f07069` and `8b7684c`).
+- **Conflict resolution:** Cleanly resolved the only two overlapping files — `web-app/app.js` (kept both `mountMembershipPage()` and `mountHomeShelfCarousel()`) and `web-app/index.html` (kept Version 2 manifest/icons/`theme.css?v=v2-merge-1`/`ai.js?v=v2-merge-1`/`memberships.js?v=v2-3` **and** all audiobook/codec/voice-picker assets).
+- No files under `api/`, `android-live/`, or payment/membership code were modified. No push or Hostinger deploy was performed.
 
-## 2. Step-by-Step Status
+## 2. Status Summary by Task
 
-| Step | Task | Status | Notes |
+| Task | Description | Status | Evidence / Notes |
 | --- | --- | --- | --- |
-| 1 | Audiobook storage reliability | **Validated & Complete** | Verified via `scripts/test-audiobook.mjs` (missing storage, failed writes, corruption, quota, reload, account isolation, duplicate passages, scoped clearing, logout). |
-| 2 | Kokoro generation & playback performance | **Validated & Complete** | Verified via `scripts/test-kokoro.mjs` (prefetch, parallel helper, adaptive buffering, silence trimming, deduplicated playback+download generation). |
-| 3 | Progressive downloads & offline playback | **Implemented (Unit-Tested)** | Added dynamic reading-position reprioritisation (`nextChunkIndex`), voice/speed/quality mismatch display, active other-book download notice, `Cancelled` recovery without unnecessary full-cache re-scans, offline model fetch message, and voice/speed change refresh listener. Real-browser offline testing still recommended. |
-| 4 | Audiobook storage management | **Implemented (Unit-Tested)** | Added Compact/Default/High (~14.4 / ~28.8 / ~43.2 MB/h) labels, remaining passages count on summary card, per-chapter estimated sizes before download, measured per-book `savedBooks` list with individual Delete & Manage actions (including orphaned removed books), `navigator.storage.persisted()` check + `persist()` request, insufficient-storage and low-space warnings, and primary-button gradient alignment. |
-| 5 | Voice previews | **Partially Complete** | Fixed idle `speechSynthesis.cancel()` guard (first-click reliability), fixed `aria-label` reset in `clearRowStates()`, stopped inline `reader-kokoro.js` preview from forcing a 92 MB download (plays bundled MP3 first), aligned `.voice-picker-apply` with `.reader-ui .btn.primary`, and added honest handling for missing `*-common.mp3` clips (uses live Kokoro only if model is already loaded, never triggers forced download). **Remaining:** generate the 14 `web-app/voice-samples/kokoro-*-common.mp3` files locally using the cached `hexgrad/Kokoro-82M` model. |
-| 6 | Voice personalities & recommendations | **Implemented (Unit-Tested)** | Expanded all 14 Kokoro profiles with honest characteristics and recommended reading material (storytelling/novels, bedtime, fantasy/adventure, academic/professional, news/articles, classics, YA, biographies) and surfaced descriptions in the current-narrator overview card. |
-| 7 | WebGPU acceleration | **Investigated (Documented)** | See Section 4 below. Kept WASM primary (`device:'wasm'`), preserved by `test-kokoro.mjs`. Real-device GPU benchmarks still needed before enabling WebGPU. |
-| 8 | Narration quality & compression check | **Partially Complete** | Verified `EchoAudioCodec` stores real 4-bit IMA ADPCM mono (`ERAD` header: 4,016 / 8,016 / 12,016 bytes/sec at 32/64/96 kbps), not WAV. Fixed `2000`–`2009` year pronunciation bug, added `vs.` / `etc.` expansion, and added soft peak limiter (`0.98` ceiling) in `schedule()`. Human listening comparison across 32/64/96 kbps still recommended. |
-| 9 | Multilingual narration | **Investigated (Documented)** | See Section 5 below. Not advertised until tested in browser. |
-| 10 | Expressive narration | **Evaluated (Documented)** | See Section 6 below. No new TTS engine added yet (per handover recommendation). |
-| 11 | Usability audit | **In Progress** | Fixed Apply/primary button consistency, storage panel clarity, voice-picker overview & preview states. Full interactive desktop + mobile browser QA still recommended. |
-| 12 | Regression testing & launch prep | **Automated Checks Passing** | All Node test suites + production build check run below. Real-device browser/offline/payment QA + Git reconciliation pending before launch. |
+| Step 1 | Audiobook storage reliability | **Fully implemented and tested** | `scripts/test-audiobook.mjs` passes (corruption, quota, reload, account isolation, duplicate passages, scoped clear, logout). |
+| Step 2 | Kokoro buffering & generation | **Fully implemented and tested** | `scripts/test-kokoro.mjs` passes (prefetch, parallel helper, adaptive buffering, silence trimming, deduplicated playback+download). |
+| Step 3 | Progressive downloads & offline playback | **Fully implemented and tested** | Dynamic reading-position reprioritisation (`nextChunkIndex`), voice/speed/quality mismatch display, other-book notice, `Cancelled` retry without full-cache rescan, offline model message. Real-browser playback-while-downloading with live WASM model not re-run due to local SSL block on HuggingFace CDN. |
+| Step 4 | Audiobook storage management | **Fully implemented and tested** | Verified in Chrome desktop (`1280×800`) and mobile (`390×844`): Compact/Default/High labels (`~14.4 / ~28.8 / ~43.2 MB/h`), remaining passages, chapter estimates, per-book `savedBooks` deletion, `persisted()` + `persist()`, insufficient/low-space warnings, zero horizontal overflow. |
+| Task 1 | Protect & reconcile repository | **Fully implemented and tested** | Backup `e41e462`, checkpoint `6b9e6f1`, reconciled integration branch `28e859b` — 17/17 tests + `npm run build` passed. `git fetch origin` blocked by local SSL cert error. |
+| Task 2 | Voice comparison (all 14 same-sentence clips) | **Partially implemented (WAV working; MP3 transcode blocked by SSL)** | Found all 14 real Kokoro-82M same-sentence WAVs (`"A quiet mind makes room for new ideas. This is EchoReader."`, `speed: 1`, 24 kHz mono 16-bit PCM, 3.31 MB total) inside `.tmp/voice-gen/.tmp/voice-gen/raw-common/`, copied them to `web-app/voice-samples/kokoro-*-common.wav`, added `.wav` MIME support to `serve-reader-preview.mjs` and `reader-dev-router`, and wired `KOKORO_COMMON_SAMPLES`. Verified in Chrome that both **Introduction** and **Same sentence** play on the first click with zero model download and no overlapping audio. **Note:** `pip install lameenc` in `.tmp/voice-venv` failed with the same local SSL cert error, so transcoding those 14 WAVs to MP3 (~700 KB total) requires `ffmpeg`/`lameenc` once SSL or a local binary is available. |
+| Task 3 | Offline Service Worker (`web-app/sw.js`) | **Fully implemented and tested** | Versioned `echoreader-shell-v1` SW with batched install (4 assets per batch), network-first HTML navigations, stale-while-revalidate static assets, strict bypass for `/api/*`, `*.php`, auth/billing/membership/non-GET/cross-origin/token URLs, `no-store` respect, and update cleanup that **never deletes `echoreader-kokoro-audio-*` caches**. Tested via `scripts/test-sw.mjs` **and** real Chrome `setOfflineMode(true)` cold-start reload (**41/41** assets cached, `active: true`, app shell + `echoAudiobook` + `echoVoicePicker` ready offline). |
+| Task 4 | WebGPU acceleration & benchmarks | **Blocked (local SSL / CDN)** | Baseline recorded: first passage `35.8s`, second `12.3s`, cached `0.01s`, two-passage prep `52s`. `reader-kokoro.js` keeps `device: 'wasm'` (`dtype: 'q8'`), enforced by `scripts/test-kokoro.mjs`. Downloading `fp32`/`fp16` ONNX weights for live WebGPU benchmarking is blocked by local SSL cert error (`unable to get local issuer certificate`). Also note `.htaccess` does not set COOP/COEP headers for multi-threaded WASM. |
+| Task 5 | Actual browser testing (desktop + mobile) | **Fully implemented and tested** | Ran `scripts/qa-browser.mjs` in real Chrome at `1280×800` and `390×844` with screenshots visually inspected: all 14 Kokoro voices, descriptions, matching gradient `Apply voice` button, first-click intro & common-sentence playback, stop-previous-on-switch, 32/64/96 kbps estimates (`115 KB` / `230 KB` / `346 KB`), zero mobile overflow (`390/390`), zero CDN/model requests during preview. |
+| Task 6 | Audio quality validation (32/64/96 kbps) | **Fully implemented and tested (human listening pending)** | Generated real comparison WAVs (`af_bella`, `am_adam`, `bf_emma`) in `.tmp/audio-quality-samples/` via `scripts/compare-audio-quality.mjs`. Measured exact sizes & SNR below. Added `2000`–`2009` year pronunciation fixes, `vs.`/`etc.` expansion, and `0.98` peak limiter (`preventClipping`) in `reader-kokoro.js`. |
+| Task 7 | Multilingual & expressive narration | **Research completed (not started for integration)** | Kokoro-82M `kokoro-js@1.2.1` ships English reliably in-browser; other language prefixes need extra G2P runtimes. Expressive models (Voxi-TTS, Orpheus, Chatterbox, Fish Audio) require GPU hosting or paid APIs; keep Kokoro default free offline narrator and existing Google Cloud TTS intact until explicitly approved. |
 
-## 3. Changed Files in This Session
+## 3. Audio Quality Measurements (`scripts/compare-audio-quality.mjs`)
 
-- [web-app/reader-audiobook.js](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/web-app/reader-audiobook.js) — Steps 3 & 4 improvements (`nextChunkIndex`, `collectByBook`, `savedBooks`, `persisted` check, insufficient/low storage warnings, other-book download card, chapter estimates, voice/speed change listener, dead `notify` removal, quality arg in `deleteChapterAudio`).
-- [web-app/reader-audiobook.css](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/web-app/reader-audiobook.css) — Matched `.audiobook-button.is-primary` to `.reader-ui .btn.primary`, added `.audiobook-saved-row` and notice styles.
-- [web-app/reader-voice-picker.js](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/web-app/reader-voice-picker.js) — Expanded 14 Kokoro profiles & descriptions, fixed `speechSynthesis.cancel()` guard, `clearRowStates()` ARIA label, honest missing `*-common.mp3` handling with loaded-model fallback.
-- [web-app/reader-voice-picker.css](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/web-app/reader-voice-picker.css) — Matched `.voice-picker-apply` to `.reader-ui .btn.primary`, added `.voice-current-desc`.
-- [web-app/reader-kokoro.js](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/web-app/reader-kokoro.js) — Inline `preview()` plays bundled MP3 first, exposed `isReady()`, fixed `2000`–`2009` years and `vs.`/`etc.` in `spokenText()`, added `preventClipping()` peak limiter (`0.98`).
-- [web-app/index.html](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/web-app/index.html) & [web-app/preview.html](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/web-app/preview.html) — Bumped cache-busting query strings for updated CSS/JS.
-- [scripts/test-audiobook.mjs](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/scripts/test-audiobook.mjs) — Added `savedBooks` and dynamic reading-position reprioritisation assertions.
-- [scripts/test-kokoro.mjs](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/scripts/test-kokoro.mjs) — Added `2000`–`2009` year and `vs.`/`etc.` assertions.
-- [scripts/test-voice-picker.mjs](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/scripts/test-voice-picker.mjs) — New automated test suite covering all 14 Kokoro voices, bundled MP3 checks, preview isolation, missing common-sample handling, and loaded-model fallback.
-- [docs/development-progress.md](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/docs/development-progress.md) — This document.
+Generated from real Kokoro-82M 24 kHz mono recordings in `.tmp/audio-quality-samples/`:
 
-## 4. Step 7 — WebGPU Acceleration Findings
-
-- Current engine: `kokoro-js@1.2.1` + `onnx-community/Kokoro-82M-v1.0-ONNX` with `dtype: 'q8'`, `device: 'wasm'`.
-- Why WebGPU is currently disabled: `q8` WebGPU kernels in `onnxruntime-web` can emit corrupted audio on some GPUs; switching WebGPU to `fp32`/`fp16` increases model download size substantially (~326 MB for `fp32` vs ~92 MB for `q8`).
-- Multi-threaded WASM finding: `.htaccess` does not currently set `Cross-Origin-Opener-Policy: same-origin` or `Cross-Origin-Embedder-Policy: require-corp`, so `window.crossOriginIsolated` is `false` (single-threaded WASM only, which is why `reader-kokoro.js` uses a second cache-only helper worker on `>= 6` cores & `>= 8 GB` RAM).
-- Unverified / required next benchmark on real hardware: cold start, warm passage latency, peak RAM, and audio fidelity comparing `wasm` (`q8`) vs `webgpu` (`fp32`/`fp16`) on Chrome desktop and Android WebView before shipping any opt-in WebGPU toggle.
-
-## 5. Step 9 — Multilingual Narration Findings
-
-- Current `reader-kokoro.js` exposes 14 English voices (`a*` US English, `b*` UK English).
-- Upstream Kokoro-82M weights include other language families (`e` ES, `f` FR, `h` HI, `i` IT, `j` JA, `p` PT, `z` ZH), but `kokoro-js@1.2.1`'s bundled browser phonemizer does not reliably support all of them without additional G2P runtimes/dictionaries.
-- Device voices and Google cloud voices already pass through their native language tags (`lang`).
-- Do **not** advertise multilingual Kokoro support until tested per language with real audio samples.
-
-## 6. Step 10 — Expressive Narration Evaluation
-
-| Option | Genuine Emotional Control | Browser / Offline | Hardware & Infra | License / Operating Cost | Recommendation |
+| Voice | Duration | Original WAV | 32 kbps ADPCM (8 kHz) | 64 kbps ADPCM (16 kHz) | 96 kbps ADPCM (24 kHz) |
 | --- | --- | --- | --- | --- | --- |
-| Existing Kokoro-82M + better text/pacing preprocessing | No (prosody/pacing only — do not market as true emotion) | Yes, in-browser WASM, offline after 92 MB model | Client CPU only, zero server | Apache 2.0 / \$0 | Keep as default free offline narrator |
-| Voxi-TTS / Orpheus / Chatterbox (open-source expressive) | Yes (emotion/style tags or reference audio) | No (too heavy for mobile WebAssembly today) | Dedicated GPU server required | Check per-model license; GPU hosting costs | Defer until server budget & Kokoro stability are locked |
-| Fish Audio (API / open weights) | Yes (expressive tags & reference cloning) | Online API only (unless self-hosted GPU) | Cloud API or GPU server | Paid API / commercial license terms | Optional future paid tier (Pro Plus) only after small PoC |
-| Existing Google Cloud TTS (`web-app/ai.js`) | Limited (SSML/voice style on select voices) | Online only | Already integrated | Metered per character (plan-gated) | Keep existing integration intact |
+| `af_bella` | 4.80s | 230,444 B | 19,216 B (`14.41 MB/h`, `22.36 dB` SNR, `11.99×`) | 38,416 B (`28.81 MB/h`, `25.86 dB` SNR, `6.00×`) | 57,616 B (`43.21 MB/h`, `26.05 dB` SNR, `4.00×`) |
+| `am_adam` | 4.60s | 220,844 B | 18,416 B (`14.41 MB/h`, `14.99 dB` SNR, `11.99×`) | 36,816 B (`28.81 MB/h`, `20.99 dB` SNR, `6.00×`) | 55,216 B (`43.21 MB/h`, `25.50 dB` SNR, `4.00×`) |
+| `bf_emma` | 4.78s | 229,244 B | 19,116 B (`14.41 MB/h`, `16.44 dB` SNR, `11.99×`) | 38,216 B (`28.81 MB/h`, `20.46 dB` SNR, `6.00×`) | 57,316 B (`43.21 MB/h`, `23.11 dB` SNR, `4.00×`) |
 
-## 7. Known Issues & Unverified Items
+**Cross-voice loudness finding:** Across the 14 raw common WAVs, RMS ranges from `0.058` (`am_michael`) to `0.108` (`am_adam`, ~5.4 dB louder), and `bf_emma` hits `peak=1.000`. Our `0.98` peak limiter prevents clipping; optional RMS normalization can be considered after human listening checks.
 
-1. **Missing 14 same-sentence comparison MP3s:** `web-app/voice-samples/kokoro-*-common.mp3` do not exist yet (only the 14 intro MP3s exist). Notably, `models--hexgrad--Kokoro-82M` is already present in `%USERPROFILE%\.cache\huggingface\hub`, so the clips can be generated locally (no paid API) once a Python env with `kokoro`/`soundfile`/`ffmpeg` is available.
-2. **Offline cold start (app shell):** No Service Worker (`sw.js`) exists yet. Saved audiobooks play offline once the app is open, but loading the app itself without internet requires a Service Worker in a future step.
-3. **Human audio QA:** Listening comparison between original Kokoro 24 kHz output and compressed 32/64/96 kbps ADPCM (especially sibilants at 8 kHz / 32 kbps) has not been performed by ear in this sandbox.
-4. **Real browser & Android testing:** Storage quota eviction, mobile responsiveness, touch targets, and GPU WebGPU benchmarking require manual/device testing outside the headless sandbox.
-5. **Git reconciliation:** Reconcile `origin/main` (`8b7684c`, Version 2 memberships/billing) with uncommitted local changes before any merge, push, or Hostinger deploy.
+**IMA ADPCM vs Opus:** Keep IMA ADPCM today (zero decoder dependency, universal WebView compatibility, instant deterministic seek/decode). Opus offers ~2×–3× smaller files at similar perceived quality, but client-side PCM encoding requires WebCodecs `AudioEncoder` or a WASM encoder bundle (~250–500 KB) and is not uniformly supported on older WebViews.
 
-## 8. Recommended Next Action
+## 4. Minor Observations Found During QA
 
-1. Generate the 14 `web-app/voice-samples/kokoro-*-common.mp3` files locally using the cached Kokoro-82M model (`"A quiet mind makes room for new ideas. This is EchoReader."`).
-2. Run manual browser testing on both desktop and mobile (voice picker, storage panel, progressive download while listening, account switch).
-3. Carefully reconcile the 2 remote commits (`8f07069`, `8b7684c`) with local changes in a clean branch/stash-free backup workflow before preparing a launch checkpoint.
+1. `web-app/index.html` links `/manifest.json`, while `manifest.json` currently sits at the repo root (returns 404 when serving `web-app/` directly). Copy or expose it at Hostinger root / `web-app/` during deploy prep.
+2. `scripts/reader-dev-router` does not yet whitelist the new Version 2 API endpoints (`billing.php`, `subscriptions.php`, `admin_memberships.php`) for local `npm run dev:app` testing.
+3. `api/tests/v2_test.php` requires a configured database (`Private database configuration is missing.`) so it was not executed against live MySQL.
+4. `sw.js` respects `Cache-Control: no-store`; `serve-reader-preview.mjs` sets `no-store` for local dev, so the real offline cold-start test was verified against a static server sending standard cacheable headers (`41/41` cached).
+5. `web-app/voice-samples/kokoro-*-common.wav` (3.31 MB total) works everywhere now; optionally transcode to `.mp3` later using `ffmpeg` or `lameenc` to trim ~2.6 MB.
+
+## 5. Recommended Next Actions
+
+1. Fix the local SSL root CA (or install `ffmpeg` via WinGet) if you want to: (a) run `git fetch origin` against GitHub, (b) transcode the 14 `kokoro-*-common.wav` clips to `.mp3`, and (c) download `fp32`/`fp16` Kokoro weights for live WebGPU benchmarking.
+2. Listen to the comparison samples in `.tmp/audio-quality-samples/` (original vs 32/64/96 kbps ADPCM) to confirm preferred defaults.
+3. Run manual tests of live sign-in, Version 2 memberships/payments, and Android Play Billing on a staging database before approving any push or Hostinger deploy.

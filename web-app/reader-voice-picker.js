@@ -30,20 +30,20 @@
     'kokoro:bm_lewis': 'voice-samples/kokoro-bm_lewis.mp3?v=3'
   };
   var KOKORO_COMMON_SAMPLES = {
-    'kokoro:af_heart': 'voice-samples/kokoro-af_heart-common.mp3?v=1',
-    'kokoro:af_bella': 'voice-samples/kokoro-af_bella-common.mp3?v=1',
-    'kokoro:af_nicole': 'voice-samples/kokoro-af_nicole-common.mp3?v=1',
-    'kokoro:af_sarah': 'voice-samples/kokoro-af_sarah-common.mp3?v=1',
-    'kokoro:af_sky': 'voice-samples/kokoro-af_sky-common.mp3?v=1',
-    'kokoro:am_adam': 'voice-samples/kokoro-am_adam-common.mp3?v=1',
-    'kokoro:am_echo': 'voice-samples/kokoro-am_echo-common.mp3?v=1',
-    'kokoro:am_michael': 'voice-samples/kokoro-am_michael-common.mp3?v=1',
-    'kokoro:bf_emma': 'voice-samples/kokoro-bf_emma-common.mp3?v=1',
-    'kokoro:bf_alice': 'voice-samples/kokoro-bf_alice-common.mp3?v=1',
-    'kokoro:bf_lily': 'voice-samples/kokoro-bf_lily-common.mp3?v=1',
-    'kokoro:bm_daniel': 'voice-samples/kokoro-bm_daniel-common.mp3?v=1',
-    'kokoro:bm_george': 'voice-samples/kokoro-bm_george-common.mp3?v=1',
-    'kokoro:bm_lewis': 'voice-samples/kokoro-bm_lewis-common.mp3?v=1'
+    'kokoro:af_heart': 'voice-samples/kokoro-af_heart-common.wav?v=1',
+    'kokoro:af_bella': 'voice-samples/kokoro-af_bella-common.wav?v=1',
+    'kokoro:af_nicole': 'voice-samples/kokoro-af_nicole-common.wav?v=1',
+    'kokoro:af_sarah': 'voice-samples/kokoro-af_sarah-common.wav?v=1',
+    'kokoro:af_sky': 'voice-samples/kokoro-af_sky-common.wav?v=1',
+    'kokoro:am_adam': 'voice-samples/kokoro-am_adam-common.wav?v=1',
+    'kokoro:am_echo': 'voice-samples/kokoro-am_echo-common.wav?v=1',
+    'kokoro:am_michael': 'voice-samples/kokoro-am_michael-common.wav?v=1',
+    'kokoro:bf_emma': 'voice-samples/kokoro-bf_emma-common.wav?v=1',
+    'kokoro:bf_alice': 'voice-samples/kokoro-bf_alice-common.wav?v=1',
+    'kokoro:bf_lily': 'voice-samples/kokoro-bf_lily-common.wav?v=1',
+    'kokoro:bm_daniel': 'voice-samples/kokoro-bm_daniel-common.wav?v=1',
+    'kokoro:bm_george': 'voice-samples/kokoro-bm_george-common.wav?v=1',
+    'kokoro:bm_lewis': 'voice-samples/kokoro-bm_lewis-common.wav?v=1'
   };
   var KOKORO_PROFILES = {
     af_heart: {

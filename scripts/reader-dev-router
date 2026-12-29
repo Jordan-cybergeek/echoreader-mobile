@@ -89,6 +89,7 @@ $types = [
     'woff2' => 'font/woff2',
     'mp3' => 'audio/mpeg',
     'mpeg' => 'audio/mpeg',
+    'wav' => 'audio/wav',
 ];
 $extension = strtolower((string)pathinfo($target, PATHINFO_EXTENSION));
 if (!isset($types[$extension])) {

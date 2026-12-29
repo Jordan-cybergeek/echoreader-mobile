@@ -18,6 +18,7 @@ const TYPES = new Map([
   ['.woff', 'font/woff'],
   ['.woff2', 'font/woff2'],
   ['.mp3', 'audio/mpeg'],
+  ['.wav', 'audio/wav'],
 ]);
 
 function isWithin(root, target) {
