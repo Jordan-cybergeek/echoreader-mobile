@@ -123,11 +123,14 @@
   };
 
   var foreign = typeof echoLanguageEngine === 'function' ? echoLanguageEngine().voices : {};
+  var BUNDLED_FOREIGN_SAMPLES = { ef_dora: 1, em_alex: 1, ff_siwis: 1, hf_alpha: 1, if_sara: 1, pf_dora: 1 };
   Object.entries(foreign).forEach(function (entry) {
     var id = entry[0], spec = entry[1];
     KOKORO_PROFILES[id] = { traits: spec[1], uses: '', intro: spec[1] + ' narration' };
-    KOKORO_SAMPLES['kokoro:' + id] = 'voice-samples/kokoro-' + id + '.wav?v=1';
-    KOKORO_COMMON_SAMPLES['kokoro:' + id] = 'voice-samples/kokoro-' + id + '-common.wav?v=1';
+    if (BUNDLED_FOREIGN_SAMPLES[id]) {
+      KOKORO_SAMPLES['kokoro:' + id] = 'voice-samples/kokoro-' + id + '.wav?v=1';
+      KOKORO_COMMON_SAMPLES['kokoro:' + id] = 'voice-samples/kokoro-' + id + '-common.wav?v=1';
+    }
   });
   function detectBookLanguage() {
     var book = (typeof activeBook !== 'undefined' && activeBook) || null;
@@ -157,6 +160,7 @@
   }
 
   function langCodeFor(item) {
+    if (item.kind === 'piper') return 'ar';
     if (item.kind === 'kokoro') {
       var spec = foreign[item.value.slice(7)];
       return spec ? spec[0].split('-')[0] : 'en';
@@ -197,6 +201,17 @@
       lang = match ? match[2] : 'English';
       tag = 'Kokoro AI · On device';
       kind = 'kokoro';
+    } else if (/^piper:/.test(value) || /piper/i.test(group)) {
+      var piperInfo = window.echoPiperArabic && window.echoPiperArabic.voices && window.echoPiperArabic.voices[value];
+      name = piperInfo ? piperInfo.name : raw.replace(/^[^·]*·\s*/, '').trim();
+      lang = piperInfo ? piperInfo.lang : 'Arabic';
+      tag = 'Piper AI · On device';
+      kind = 'piper';
+      preview = true;
+      var pTraits = piperInfo ? piperInfo.traits : '';
+      var pUses = piperInfo ? piperInfo.uses : '';
+      var pDesc = piperInfo ? piperInfo.intro : '';
+      return { value: value, name: name, lang: lang, tag: tag, group: group, kind: kind, preview: preview, traits: pTraits, uses: pUses, description: pDesc, intro: pTraits };
     } else if (/^cloud:/.test(value) || /google/i.test(group)) {
       var cloud = raw.split(' · ');
       name = cloud[0] || raw;
@@ -358,7 +373,7 @@
       if (activeLang !== 'all' && item.kind === 'kokoro' && langCodeFor(item) !== activeLang) return;
       if (activeLang !== 'all' && item.kind !== 'kokoro' && item.value && langCodeFor(item) !== activeLang) return;
       if (needle && (item.name + ' ' + item.lang + ' ' + item.tag + ' ' + item.group).toLowerCase().indexOf(needle) === -1) return;
-      var heading = item.kind === 'kokoro' ? 'Kokoro AI · On device' : item.kind === 'google' ? 'Google narration' : 'Device voices';
+      var heading = item.kind === 'kokoro' ? 'Kokoro AI · On device' : item.kind === 'piper' ? 'Piper AI · Arabic (On device)' : item.kind === 'google' ? 'Google narration' : 'Device voices';
       if (heading !== group) { group = heading; html += '<h3 class="voice-group-title">' + escHtml(heading) + '</h3>'; }
       html += rowHtml(item);
       shown++;
@@ -703,6 +718,11 @@
     // Only one preview plays at a time, and previewing never changes the selection.
     stopAllPreviews();
     previewingValue = value;
+    if (/^piper:/.test(value)) {
+      previewingValue = '';
+      setStatus('Arabic preview sample is not bundled yet. Select Kareem and tap Apply to use the on-device Arabic model (~60 MB).', true);
+      return;
+    }
     if (/^cloud:/.test(value)) {
       previewingValue = '';
       setStatus('Previews are not available for Google narration voices.', true);
