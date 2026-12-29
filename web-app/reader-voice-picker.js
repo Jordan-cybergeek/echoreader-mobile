@@ -8,6 +8,8 @@
   var opener = null;
   var pending = null;
   var filterType = 'all';
+  var languageFilter = 'auto';
+  var detectedLang = { code: 'en', label: 'English' };
   var previewMode = 'intro';
   var previewingValue = '';
   var previewAudio = null;
@@ -120,6 +122,41 @@
     }
   };
 
+  function detectBookLanguage() {
+    var book = (typeof activeBook !== 'undefined' && activeBook) || null;
+    if (!book && typeof state === 'object' && state && Array.isArray(state.books) && state.player) {
+      book = state.books.find(function (b) { return b && b.id === state.player; }) || null;
+    }
+    var sample = String(book && book.text || '').slice(0, 1200).toLowerCase();
+    if (!sample.trim()) return { code: 'en', label: 'English' };
+    var scores = {
+      es: (sample.match(/\b(el|la|los|las|que|de|en|por|para|con|una|es)\b/g) || []).length,
+      fr: (sample.match(/\b(le|la|les|des|et|est|dans|pour|avec|une|qui|pas)\b/g) || []).length,
+      pt: (sample.match(/\b(o|a|os|as|que|de|em|para|com|uma|não|por)\b/g) || []).length,
+      de: (sample.match(/\b(der|die|das|und|ist|ein|eine|nicht|mit|auf|für)\b/g) || []).length,
+      it: (sample.match(/\b(il|la|le|che|di|per|con|una|non|sono|nel)\b/g) || []).length,
+      en: (sample.match(/\b(the|and|that|with|for|was|not|from|this|have|you)\b/g) || []).length
+    };
+    var best = 'en', bestScore = scores.en;
+    Object.keys(scores).forEach(function (code) {
+      if (code !== 'en' && scores[code] > bestScore + 2) { best = code; bestScore = scores[code]; }
+    });
+    var names = { en: 'English', es: 'Spanish', fr: 'French', pt: 'Portuguese', de: 'German', it: 'Italian' };
+    return { code: best, label: names[best] || 'English' };
+  }
+
+  function langCodeFor(item) {
+    if (item.kind === 'kokoro') return 'en';
+    var raw = String(item.lang || '').toLowerCase();
+    var m = raw.match(/\b([a-z]{2})(?:[-_][a-z]{2})?\b/);
+    if (m) return m[1];
+    if (/spanish|español/i.test(raw)) return 'es';
+    if (/french|français/i.test(raw)) return 'fr';
+    if (/portuguese|português/i.test(raw)) return 'pt';
+    if (/german|deutsch/i.test(raw)) return 'de';
+    if (/italian|italiano/i.test(raw)) return 'it';
+    return 'en';
+  }
   function icon(name, size) { return typeof uiIcon === 'function' ? uiIcon(name, size || 16) : ''; }
   function escHtml(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
@@ -217,6 +254,7 @@
       '<label class="voice-picker-search">' + icon('search', 16) +
       '<input type="search" data-voice-search placeholder="Search voices" aria-label="Search voices" autocomplete="off"></label>' +
       '<div class="voice-filters" role="group" aria-label="Filter voices" data-voice-filters></div>' +
+      '<div class="voice-lang-bar" data-voice-lang-bar></div>' +
       '<div class="voice-preview-mode" role="group" aria-label="Preview sample type">' +
       '<span>Preview</span>' +
       '<button type="button" data-voice-mode="intro" aria-pressed="true">Introduction</button>' +
@@ -267,6 +305,18 @@
     if (!holder) return;
     holder.innerHTML = filtersHtml(items);
     holder.hidden = !items.length;
+    var langBar = dialog.querySelector('[data-voice-lang-bar]');
+    if (langBar) {
+      var activeCode = languageFilter === 'auto' ? detectedLang.code : languageFilter;
+      var names = { en: 'English', es: 'Spanish', fr: 'French', pt: 'Portuguese', de: 'German', it: 'Italian' };
+      var opts = [['auto', 'Book: ' + detectedLang.label], ['all', 'All languages'], ['en', 'English'], ['es', 'Spanish'], ['fr', 'French'], ['pt', 'Portuguese'], ['de', 'German'], ['it', 'Italian']];
+      var note = activeCode !== 'en' && activeCode !== 'all'
+        ? '<span class="voice-lang-note">Kokoro AI currently supports English only; showing ' + escHtml(names[activeCode] || activeCode) + ' device/cloud voices first.</span>'
+        : '';
+      langBar.innerHTML = '<label class="voice-lang-select"><span>Language</span><select data-voice-lang aria-label="Narration language">' +
+        opts.map(function (o) { return '<option value="' + o[0] + '"' + (languageFilter === o[0] ? ' selected' : '') + '>' + escHtml(o[1]) + '</option>'; }).join('') +
+        '</select></label>' + note;
+    }
   }
 
   function updateModeButtons() {
@@ -286,9 +336,12 @@
     var needle = String(search ? search.value : '').trim().toLowerCase();
     var items = collect(select);
     renderFilters(items);
+    var activeLang = languageFilter === 'auto' ? detectedLang.code : languageFilter;
     var html = '', group = null, shown = 0;
     items.forEach(function (item) {
       if (filterType !== 'all' && item.kind !== filterType) return;
+      if (activeLang !== 'all' && activeLang !== 'en' && item.kind === 'kokoro' && filterType !== 'kokoro') return;
+      if (activeLang !== 'all' && item.kind !== 'kokoro' && item.value && langCodeFor(item) !== activeLang) return;
       if (needle && (item.name + ' ' + item.lang + ' ' + item.tag + ' ' + item.group).toLowerCase().indexOf(needle) === -1) return;
       var heading = item.kind === 'kokoro' ? 'Kokoro AI · On device' : item.kind === 'google' ? 'Google narration' : 'Device voices';
       if (heading !== group) { group = heading; html += '<h3 class="voice-group-title">' + escHtml(heading) + '</h3>'; }
@@ -357,6 +410,8 @@
     opener = button || null;
     pending = select.value;
     filterType = 'all';
+    languageFilter = 'auto';
+    detectedLang = detectBookLanguage();
     previewMode = 'intro';
     stopAllPreviews();
     var sheet = ensureDialog();
@@ -741,7 +796,14 @@
 
   document.addEventListener('change', function (event) {
     var target = event.target;
-    if (!target || target.id !== 'reader-voice') return;
+    if (!target) return;
+    if (target.matches && target.matches('[data-voice-lang]')) {
+      languageFilter = target.value || 'auto';
+      renderList();
+      updateModeButtons();
+      return;
+    }
+    if (target.id !== 'reader-voice') return;
     syncTrigger();
     if (dialog && dialog.open) { updateOverview(); refreshSelection(); }
   });

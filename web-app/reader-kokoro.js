@@ -842,8 +842,8 @@
     // uncached sentence. Look past it without holding a fully saved book.
     if(!queue.length && !run.error && run.cache && !run.next && !run.slow){
       const first=run.ready.get(0);
-      if(!first.fromCache && (run.warmAt==null || first.samples.length<first.rate*3)){
-        const probe=Math.min(3,voiceQueue.length);
+      if(!first.fromCache && (run.warmAt==null || first.samples.length<first.rate*1.2)){
+        const probe=Math.min(2,voiceQueue.length);
         let ready=0;
         while(ready<probe && run.ready.has(ready))ready++;
         if(ready<probe){

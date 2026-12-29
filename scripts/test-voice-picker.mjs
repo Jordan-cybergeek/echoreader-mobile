@@ -79,6 +79,7 @@ function makeEl(tag = 'div') {
       if (sel === '[data-voice-list]') return listEl;
       if (sel === '[data-voice-overview]') return overviewEl;
       if (sel === '[data-voice-filters]') return filtersEl;
+      if (sel === '[data-voice-lang-bar]') return langBarEl;
       if (sel === '[data-voice-search]') return searchEl;
       if (sel === '[data-voice-picker-apply]') return applyEl;
       if (sel === '[data-voice-picker-close]') return closeEl;
@@ -106,6 +107,7 @@ const statusEl = makeEl('span');
 const listEl = makeEl('div');
 const overviewEl = makeEl('section');
 const filtersEl = makeEl('div');
+const langBarEl = makeEl('div');
 const searchEl = makeEl('input');
 const applyEl = makeEl('button');
 const closeEl = makeEl('button');
@@ -273,3 +275,12 @@ for (const [id] of kokoroIds) {
 }
 
 console.log('Voice picker tests passed: 14 Kokoro voices & descriptions, bundled intro MP3s, first-click preview without model download, no overlapping audio, honest missing same-sentence handling, loaded-model fallback, and idle speechSynthesis guard.');
+
+// 7. Multilingual language detection & compatible voice filtering.
+context.activeBook = { id: 'es-book', text: 'El viento de la tarde cruzaba los caminos de la ciudad con una calma antigua.' };
+context.echoVoicePicker.open();
+assert.ok(langBarEl.innerHTML.includes('Book: Spanish'), 'Detects Spanish book language');
+assert.ok(langBarEl.innerHTML.includes('Kokoro AI currently supports English only'), 'Shows honest Kokoro English-only notice for non-English book');
+assert.ok(!listEl.innerHTML.includes('kokoro:af_bella'), 'Hides English-only Kokoro voices when filtering for Spanish unless overridden');
+context.activeBook = null;
+console.log('Multilingual detection & compatible voice filtering test passed.');

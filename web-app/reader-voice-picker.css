@@ -102,6 +102,13 @@
 .voice-preview-mode button:hover { color: var(--text, #f2faff); }
 .voice-preview-mode button.is-active { border-color: rgba(var(--reader-accent-rgb, 224, 36, 232), .55); background: rgba(var(--reader-accent-rgb, 224, 36, 232), .12); color: var(--text, #f2faff); }
 .voice-preview-mode button:focus-visible { outline: 2px solid var(--reader-accent, #e024e8); outline-offset: 2px; }
+.voice-lang-bar { flex: none; display: grid; gap: 4px; margin: 0 18px 8px; }
+.voice-lang-select { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--dim, #77889b); font-size: 10.5px; }
+.voice-lang-select select {
+  min-height: 28px; padding: 3px 9px; border: 1px solid var(--line, #252e3d); border-radius: 8px;
+  background: var(--card, #101018); color: var(--text, #f2faff); font: 500 11px var(--sans, sans-serif);
+}
+.voice-lang-note { color: #f0bd8b; font-size: 10.5px; line-height: 1.35; }
 .voice-row-picked:empty { display: none; }
 
 /* Preview button with play, loading, stop and error states */
