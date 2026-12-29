@@ -87,7 +87,7 @@
   requestJSON = async function unavailablePhoneAccountService() {
     throw new Error('Online accounts are not connected in this phone test.');
   };
-  planRequest = function phoneMembershipInformation() {
+  window.planRequest = function phoneMembershipInformation() {
     notify('Memberships and Ask Echo will be available in the connected app. This test uses phone voices and local books.');
   };
 
