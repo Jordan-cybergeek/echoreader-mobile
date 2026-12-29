@@ -82,8 +82,25 @@ const browser = await puppeteer.launch({
 try {
   const page = await browser.newPage();
   page.setDefaultTimeout(0);
+  const summary = [];
+  await page.exposeFunction('savePocWav', (id, label, genMs, rate, base64) => {
+    const raw = Buffer.from(base64, 'base64');
+    const samples = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
+    const file = path.join(OUT, id + '.wav');
+    fs.writeFileSync(file, encodeWav(samples, rate));
+    const entry = {
+      id,
+      label,
+      genMs,
+      audioSec: Number((samples.length / rate).toFixed(2)),
+      bytes: fs.statSync(file).size,
+      file
+    };
+    summary.push(entry);
+    console.log('Saved PoC:', JSON.stringify(entry));
+  });
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  const result = await page.evaluate(async samples => {
+  await page.evaluate(async samples => {
     const workerCode = `
       let model;
       self.onmessage = async ({ data }) => {
@@ -94,7 +111,8 @@ try {
           }
           const t0 = performance.now();
           const wav = await model.generate(data.text, { voice: data.voice, speed: data.speed });
-          self.postMessage({ audio: Array.from(wav.audio), rate: wav.sampling_rate || 24000, ms: Math.round(performance.now() - t0) });
+          const audio = wav.audio.slice();
+          self.postMessage({ audio, rate: wav.sampling_rate || 24000, ms: Math.round(performance.now() - t0) }, [audio.buffer]);
         } catch (e) { self.postMessage({ error: String(e) }); }
       };
     `;
@@ -103,41 +121,34 @@ try {
       worker.onmessage = e => e.data.error ? rej(Error(e.data.error)) : res(e.data);
       worker.postMessage({ text, voice, speed });
     });
-    const out = [];
     for (const s of samples) {
-      const chunks = [];
-      let totalMs = 0, rate = 24000;
+      const parts = [];
+      let totalMs = 0, rate = 24000, totalLen = 0;
       for (const seg of s.segments) {
         const res = await synth(seg.text, seg.voice, seg.speed);
         rate = res.rate;
         totalMs += res.ms;
-        for (const v of res.audio) chunks.push(v);
+        parts.push(res.audio);
+        totalLen += res.audio.length;
         if (seg.pauseMs > 0) {
-          const pad = Math.round(rate * seg.pauseMs / 1000);
-          for (let i = 0; i < pad; i++) chunks.push(0);
+          const pad = new Float32Array(Math.round(rate * seg.pauseMs / 1000));
+          parts.push(pad);
+          totalLen += pad.length;
         }
       }
-      out.push({ id: s.id, label: s.label, genMs: totalMs, rate, samples: chunks });
+      const merged = new Float32Array(totalLen);
+      let off = 0;
+      for (const p of parts) { merged.set(p, off); off += p.length; }
+      const bytes = new Uint8Array(merged.buffer);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      await window.savePocWav(s.id, s.label, totalMs, rate, btoa(bin));
     }
     worker.terminate();
-    return out;
   }, SAMPLES);
 
-  const summary = [];
-  for (const r of result) {
-    const file = path.join(OUT, r.id + '.wav');
-    fs.writeFileSync(file, encodeWav(r.samples, r.rate));
-    summary.push({
-      id: r.id,
-      label: r.label,
-      genMs: r.genMs,
-      audioSec: Number((r.samples.length / r.rate).toFixed(2)),
-      bytes: fs.statSync(file).size,
-      file
-    });
-  }
   fs.writeFileSync(path.join(OUT, 'summary.json'), JSON.stringify(summary, null, 2));
-  console.log(JSON.stringify(summary, null, 2));
+  console.log('Expressive PoC complete:', summary.length, 'samples');
 } finally {
   await browser.close();
   server.close();
