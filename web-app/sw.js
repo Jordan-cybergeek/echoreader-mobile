@@ -8,7 +8,7 @@
 'use strict';
 
 var SHELL_PREFIX = 'echoreader-shell-';
-var SHELL_CACHE = SHELL_PREFIX + 'v5';
+var SHELL_CACHE = SHELL_PREFIX + 'v8';
 
 var SHELL_ASSETS = [
   './',
@@ -35,9 +35,10 @@ var SHELL_ASSETS = [
   './reader-motion.js?v=shelf-8',
   './ai.js?v=v2-merge-1',
   './reader-audio-codec.js?v=audiobook-1',
-  './reader-kokoro.js?v=kokoro-audiobook-6',
-  './reader-audiobook.js?v=audiobook-4',
-  './reader-voice-picker.js?v=voice-picker-13',
+  './reader-kokoro-languages.js?v=2',
+  './reader-kokoro.js?v=kokoro-audiobook-7',
+  './reader-audiobook.js?v=audiobook-5',
+  './reader-voice-picker.js?v=voice-picker-15',
   './memberships.js?v=v2-3',
   './reader-samples.js?v=reader-phone-8',
   './library-actions.js?v=covers-14',

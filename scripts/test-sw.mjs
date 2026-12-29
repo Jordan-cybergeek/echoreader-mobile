@@ -64,10 +64,10 @@ let installWait;
 listeners.get('install')({ waitUntil: p => { installWait = p; } });
 await installWait;
 assert.equal(skipped, true, 'SW calls skipWaiting on install');
-assert.ok(cacheData.has('echoreader-shell-v5'), 'Versioned shell cache created');
-assert.ok(cacheData.get('echoreader-shell-v5').has('./index.html'), 'index.html cached');
-assert.ok(cacheData.get('echoreader-shell-v5').has('./reader-audiobook.js?v=audiobook-4'));
-assert.ok(cacheData.get('echoreader-shell-v5').has('./memberships.js?v=v2-3'));
+assert.ok(cacheData.has('echoreader-shell-v8'), 'Versioned shell cache created');
+assert.ok(cacheData.get('echoreader-shell-v8').has('./index.html'), 'index.html cached');
+assert.ok(cacheData.get('echoreader-shell-v8').has('./reader-audiobook.js?v=audiobook-5'));
+assert.ok(cacheData.get('echoreader-shell-v8').has('./memberships.js?v=v2-3'));
 
 // 2. Activate removes old shell cache but PRESERVES audiobook caches.
 let activateWait;
@@ -116,7 +116,7 @@ listeners.get('fetch')({
   respondWith: p => { noStorePromise = p; }
 });
 await noStorePromise;
-assert.equal(cacheData.get('echoreader-shell-v5').has('https://echoreader.test/private-no-store.js'), false, 'no-store responses must never be cached');
+assert.equal(cacheData.get('echoreader-shell-v8').has('https://echoreader.test/private-no-store.js'), false, 'no-store responses must never be cached');
 
 console.log('Service Worker tests passed: shell install, update safety preserving audiobook caches, API/auth/billing/cross-origin bypass, offline cold-start navigation, and no-store guard.');
 

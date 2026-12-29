@@ -16,7 +16,7 @@ const files = [
   'reader-pages.css', 'reader-tour.css', 'library-actions.css', 'reader-notifications.css',
   'reader-motion.css', 'reader-settings.css', 'reader-voice-picker.css', 'reader-audiobook.css',
   'reader-responsive.css', 'ui-icons.js', 'ui-sounds.js', 'reader-epub.js', 'reader-covers.js',
-  'app.js', 'reader-motion.js', 'reader-audio-codec.js', 'reader-kokoro.js', 'reader-audiobook.js',
+  'app.js', 'reader-motion.js', 'reader-audio-codec.js', 'reader-kokoro-languages.js', 'reader-kokoro.js', 'reader-audiobook.js',
   'reader-voice-picker.js', 'reader-samples.js', 'library-actions.js', 'reader-notifications.js',
   'reader-pages.js', 'reader-appearance.js', 'reader-settings.js', 'reader-reading-time.js',
   'reader-tour.js', 'echo-reader-logo.jpeg',

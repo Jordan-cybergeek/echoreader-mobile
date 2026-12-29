@@ -200,6 +200,7 @@ const context = {
 };
 context.window = context;
 vm.createContext(context);
+vm.runInContext(fs.readFileSync('web-app/reader-kokoro-languages.js','utf8'),context);
 vm.runInContext(pickerSource, context);
 
 // 1. All 14 Kokoro voices render with personality traits & recommended uses.
@@ -277,10 +278,27 @@ for (const [id] of kokoroIds) {
 console.log('Voice picker tests passed: 14 Kokoro voices & descriptions, bundled intro MP3s, first-click preview without model download, no overlapping audio, honest missing same-sentence handling, loaded-model fallback, and idle speechSynthesis guard.');
 
 // 7. Multilingual language detection & compatible voice filtering.
+for (const [id,[,lang,name]] of Object.entries(context.echoLanguageEngine().voices)) {
+  const item={tagName:'OPTION',value:'kokoro:'+id,textContent:'Kokoro · '+name+' ('+lang+')'};
+  options.push(item);
+  selectEl.children[0].children.push(item);
+}
 context.activeBook = { id: 'es-book', text: 'El viento de la tarde cruzaba los caminos de la ciudad con una calma antigua.' };
 context.echoVoicePicker.open();
 assert.ok(langBarEl.innerHTML.includes('Book: Spanish'), 'Detects Spanish book language');
-assert.ok(langBarEl.innerHTML.includes('Kokoro AI currently supports English only'), 'Shows honest Kokoro English-only notice for non-English book');
+assert.ok(listEl.innerHTML.includes('kokoro:ef_dora'));
+assert.ok(!listEl.innerHTML.includes('kokoro:ff_siwis'));
 assert.ok(!listEl.innerHTML.includes('kokoro:af_bella'), 'Hides English-only Kokoro voices when filtering for Spanish unless overridden');
+function language(value) {
+  fire('doc','change',{target:{matches:s=>s==='[data-voice-lang]',value}});
+}
+language('fr');
+assert.ok(listEl.innerHTML.includes('kokoro:ff_siwis'));
+assert.ok(!listEl.innerHTML.includes('kokoro:ef_dora'));
+language('en');
+assert.ok(listEl.innerHTML.includes('kokoro:af_bella'));
+assert.ok(!listEl.innerHTML.includes('kokoro:ff_siwis'));
+language('de');
+assert.ok(!listEl.innerHTML.includes('kokoro:'));
 context.activeBook = null;
 console.log('Multilingual detection & compatible voice filtering test passed.');

@@ -89,10 +89,14 @@
   }
   function voiceNameFor(voiceId) {
     if (!voiceId || !/^kokoro:/.test(String(voiceId))) return 'Device voice';
+    var local = window.echoKokoro?.languageInfo?.(voiceId);
+    if (local) return local[2];
     return String(voiceId).slice(7).replace(/^[ab][fm]_/, '').replace(/^./, function (ch) { return ch.toUpperCase(); });
   }
   function voiceAccentFor(voiceId) {
     if (!voiceId || !/^kokoro:/.test(String(voiceId))) return 'Device';
+    var local = window.echoKokoro?.languageInfo?.(voiceId);
+    if (local) return local[1];
     return /^kokoro:b/.test(String(voiceId)) ? 'UK English' : 'US English';
   }
 

@@ -1,4 +1,4 @@
-// Optional on-device English narration. Only load the model after consent.
+// Optional on-device narration. Only load the model after consent.
 (function () {
   const voices = new Map([
     ['kokoro:af_heart','Heart'], ['kokoro:af_bella','Bella'], ['kokoro:af_nicole','Nicole'],
@@ -7,12 +7,16 @@
     ['kokoro:bf_emma','Emma'], ['kokoro:bf_alice','Alice'], ['kokoro:bf_lily','Lily'],
     ['kokoro:bm_daniel','Daniel'], ['kokoro:bm_george','George'], ['kokoro:bm_lewis','Lewis']
   ]);
+  const intl=typeof echoLanguageEngine==='function'?echoLanguageEngine():null;
+  const details=voice=>intl?.voices[String(voice).slice(7)];
+  for(const [id,[,,name]] of Object.entries(intl?.voices||{}))voices.set('kokoro:'+id,name);
+  const spokenFor=(text,voice)=>details(voice)?text.normalize('NFC').replace(/\u00ad/g,''):spokenText(text);
   const selected = () => voices.get(state.voice);
   const options = window.voiceOptions;
   window.voiceOptions = function () {
     const html = options();
     const list = Array.from(voices, ([id,name]) =>
-      '<option value="'+id+'"'+(state.voice===id?' selected':'')+'>Kokoro · '+name+' ('+(id.startsWith('kokoro:b')?'UK':'US')+' English)</option>').join('');
+      '<option value="'+id+'"'+(state.voice===id?' selected':'')+'>Kokoro · '+name+' ('+(details(id)?.[1] || (id.startsWith('kokoro:b')?'UK':'US')+' English')+')</option>').join('');
     // Preserve the existing default selection, including browsers without device voices.
     return (selected() ? html.replace(/ selected/g,'') : html) + '<optgroup label="Experimental: Kokoro AI · On device">'+list+'</optgroup>';
   };
@@ -39,7 +43,7 @@
   function allow(bookId) {
     if (!selected() || approved) return true;
     if (bookId != null && cachedBooksSet().has(String(bookId))) return true;
-    approved = window.confirm('Try experimental Kokoro English narration on this device? The first play downloads a 92 MB model plus voice and runtime files. Use Wi-Fi if possible. Your book text stays on the device for narration. You can switch back to a device voice at any time.');
+    approved = window.confirm('Try experimental Kokoro narration on this device? The first play downloads a 92 MB model plus voice and runtime files. Additional languages share a pronunciation pack (19 MB). Use Wi-Fi if possible. Your book text stays on the device for narration. You can switch back to a device voice at any time.');
     return approved;
   }
 
@@ -127,10 +131,16 @@
     return 0;
   }
 
-  function synthesisWorker() {
+  function workerSource(){
+    return '('+synthesisWorker.toString()+')('+(intl?echoLanguageEngine.toString():'null')+')';
+  }
+  function synthesisWorker(factory) {
+    const languages=factory?.();
     let model;
     self.onmessage = async ({data}) => {
       try {
+        const foreign=languages?.voices[data.voice];
+        if(foreign)await languages.library();
         if (!model) {
           if(data.cacheOnly){
             const fetchAsset=self.fetch.bind(self);
@@ -142,7 +152,7 @@
               return cached;
             };
           }
-          const {KokoroTTS} = await import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm');
+          const {KokoroTTS} = foreign ? await languages.library() : await import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm');
           postMessage({initializing:true});
           const fileSizes = new Map();
           const options = {
@@ -161,7 +171,7 @@
         }
         if(data.warm){postMessage({ready:true});return;}
         postMessage({generating:true});
-        const wav = await model.generate(data.text, {voice:data.voice, speed:data.speed});
+        const wav = foreign ? await languages.generate(model,data) : await model.generate(data.text, {voice:data.voice, speed:data.speed});
         const samples = wav.audio.slice();
         postMessage({samples,rate:wav.sampling_rate || 24000},[samples.buffer]);
       } catch (error) { postMessage({error:String(error.message || error)}); }
@@ -307,16 +317,21 @@
   const cacheName=owner=>'echoreader-kokoro-audio-v4-'+owner;
   let storageEpoch=0;
   function audioKey(bookId,voice,speed,text,offset=0,quality=window.EchoAudioCodec?.getQuality()||64){
-    const raw=spokenText(text==null?'':text);
+    const raw=spokenFor(text==null?'':text,voice);
     let hash=2166136261;
     for(let i=0;i<raw.length;i++){hash^=raw.charCodeAt(i);hash=Math.imul(hash,16777619)}
-    const identity=JSON.stringify([ownerId(),bookId,voice,Number(speed),quality,offset,raw.length,hash>>>0]);
+    const fields=[ownerId(),bookId,voice,Number(speed),quality,offset,raw.length,hash>>>0];
+    if(details(voice))fields.push(details(voice)[0],intl.version);
+    const identity=JSON.stringify(fields);
     return 'https://echoreader.local/kokoro-audio/v4/'+encodeURIComponent(identity);
   }
   async function verifiedClip(cache,key,response){
     try{
       const stored=response||await cache.match(key);
       if(!stored)return null;
+      const voice=stored.headers.get('X-Echo-Voice');
+      if(details(voice) && (stored.headers.get('X-Echo-Language')!==details(voice)[0] ||
+        stored.headers.get('X-Echo-Model')!==intl.version))return null;
       const buffer=await stored.arrayBuffer();
       if(buffer.byteLength!==Number(stored.headers.get('X-Echo-Bytes')) || buffer.byteLength<17 || buffer.byteLength>24*1024*1024)return null;
       const header=new DataView(buffer);
@@ -349,6 +364,10 @@
     };
     const info=meta||{};
     if(info.bookId!=null)headers['X-Echo-Book']=String(info.bookId);
+    if(details(info.voice)){
+      headers['X-Echo-Language']=details(info.voice)[0];
+      headers['X-Echo-Model']=intl.version;
+    }
     if(info.voice)headers['X-Echo-Voice']=String(info.voice);
     if(info.speed!=null)headers['X-Echo-Speed']=String(info.speed);
     if(Number.isFinite(info.chapterIndex))headers['X-Echo-Chapter']=String(info.chapterIndex);
@@ -385,7 +404,7 @@
     const cached=await verifiedClip(cache,key);
     check();
     if(cached)return {...cached,cached:true,verified:true,key};
-    const data=await renderOnce(key,()=>generate(-3,{text:spokenText(text),voice:voice.slice(7),speed}));
+    const data=await renderOnce(key,()=>generate(-3,{text:spokenFor(text,voice),voice:voice.slice(7),speed}));
     check();
     await writeAudioCacheKey(cache,key,data,{...request,voice,speed,quality});
     check();
@@ -416,7 +435,7 @@
       previewBusy=true;
       previewText='Playing a short voice sample…';
       syncStatus();
-      const audio=new Audio('voice-samples/kokoro-'+sampleId+'.mp3?v=3');
+      const audio=new Audio('voice-samples/kokoro-'+sampleId+(details(target)?'.wav?v=1':'.mp3?v=3'));
       previewSample=audio;
       audio.addEventListener('ended',()=>{if(token!==previewToken)return;previewSample=null;previewBusy=false;previewText='Sample finished. Choose a voice and tap Listen when you’re ready.';syncStatus();});
       audio.addEventListener('error',()=>{if(token!==previewToken)return;previewSample=null;previewBusy=false;previewText='Could not play the prerecorded sample.';syncStatus();});
@@ -427,7 +446,7 @@
     const borrowed=target!==state.voice;
     if(borrowed){
       if(!approved){
-        approved=window.confirm('Try experimental Kokoro English narration on this device? The first play downloads a 92 MB model plus voice and runtime files. Use Wi-Fi if possible. Your book text stays on the device for narration. You can switch back to a device voice at any time.');
+        approved=window.confirm('Try experimental Kokoro narration on this device? The first play downloads a 92 MB model plus voice and runtime files. Additional languages share a pronunciation pack (19 MB). Use Wi-Fi if possible. Your book text stays on the device for narration. You can switch back to a device voice at any time.');
       }
       if(!approved)return false;
     }else if(!allow())return false;
@@ -482,7 +501,7 @@
     }
     return new Promise((resolve,reject)=>{
       if (!worker) {
-        const url=URL.createObjectURL(new Blob(['('+synthesisWorker.toString()+')()'],{type:'text/javascript'}));
+        const url=URL.createObjectURL(new Blob([workerSource()],{type:'text/javascript'}));
         try { worker=new Worker(url); } finally { URL.revokeObjectURL(url); }
         const instance=worker;
         const finish = data => {
@@ -540,7 +559,7 @@
       const completed = new Promise(resolveDone=>{done=resolveDone});
       pending={resolve,reject,done,completed,warm:index===-1,index,run};
       watch(pending,'Kokoro loading');
-      worker.postMessage(index===-1 ? {warm:true} : override || payload(index));
+      worker.postMessage(index===-1 ? {warm:true,voice:state.voice.slice(7)} : override || payload(index));
     });
   }
   // Start model setup when a reader explicitly selects and approves Kokoro.
@@ -577,7 +596,7 @@
     if(helper || helperDisabled || window.crossOriginIsolated || !window.caches ||
       !(nav?.hardwareConcurrency>=6 && nav.deviceMemory>=8))return;
     try{
-      const url=URL.createObjectURL(new Blob(['('+synthesisWorker.toString()+')()'],{type:'text/javascript'}));
+      const url=URL.createObjectURL(new Blob([workerSource()],{type:'text/javascript'}));
       try{helper=new Worker(url);}finally{URL.revokeObjectURL(url);}
       const instance=helper;
       const onFailure=()=>{if(instance===helper)retireHelper(true);};
@@ -604,7 +623,7 @@
         }
       };
       helperJob={timer:setTimeout(onFailure,30000)};
-      instance.postMessage({warm:true,cacheOnly:true});
+      instance.postMessage({warm:true,cacheOnly:true,voice:state.voice.slice(7)});
     }catch{retireHelper(true);}
   }
   function parallelPassage(run,index,key,slot){
@@ -612,7 +631,7 @@
     try{helper.postMessage(payload(index));}catch{retireHelper(true);}
   }
   function payload(index){
-    return {text:spokenText(voiceQueue[index]),voice:state.voice.slice(7),speed:Number(state.speed)||1};
+    return {text:spokenFor(voiceQueue[index],state.voice),voice:state.voice.slice(7),speed:Number(state.speed)||1};
   }
 
   const queue=[];
@@ -980,7 +999,7 @@
     approve:()=>{approved=true;},
     markBookCached,
     voiceGains:VOICE_GAINS,
-    spokenText,
+    spokenText, languageInfo:details,
     isReady:()=>Boolean(worker),
     keyFor:audioKey,ownerId,cacheName,verifiedClip,clearAudioCache,
     busy:()=>Boolean(pending || session?.busy || (session && session.index<voiceQueue.length && queue.length<3)),

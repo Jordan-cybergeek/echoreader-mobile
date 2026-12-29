@@ -122,12 +122,23 @@
     }
   };
 
+  var foreign = typeof echoLanguageEngine === 'function' ? echoLanguageEngine().voices : {};
+  Object.entries(foreign).forEach(function (entry) {
+    var id = entry[0], spec = entry[1];
+    KOKORO_PROFILES[id] = { traits: spec[1], uses: '', intro: spec[1] + ' narration' };
+    KOKORO_SAMPLES['kokoro:' + id] = 'voice-samples/kokoro-' + id + '.wav?v=1';
+    KOKORO_COMMON_SAMPLES['kokoro:' + id] = 'voice-samples/kokoro-' + id + '-common.wav?v=1';
+  });
   function detectBookLanguage() {
     var book = (typeof activeBook !== 'undefined' && activeBook) || null;
     if (!book && typeof state === 'object' && state && Array.isArray(state.books) && state.player) {
       book = state.books.find(function (b) { return b && b.id === state.player; }) || null;
     }
     var sample = String(book && book.text || '').slice(0, 1200).toLowerCase();
+    var metadata = String(book && (book.language || book.lang) || '').toLowerCase().split(/[-_]/)[0];
+    var labels = { es:'Spanish', fr:'French', it:'Italian', pt:'Portuguese', hi:'Hindi', en:'English', de:'German' };
+    if (Object.hasOwn(labels,metadata)) return { code:metadata, label:labels[metadata] };
+    if (/[\u0900-\u097f]{3}/.test(sample)) return { code:'hi', label:'Hindi' };
     if (!sample.trim()) return { code: 'en', label: 'English' };
     var scores = {
       es: (sample.match(/\b(el|la|los|las|que|de|en|por|para|con|una|es)\b/g) || []).length,
@@ -146,7 +157,10 @@
   }
 
   function langCodeFor(item) {
-    if (item.kind === 'kokoro') return 'en';
+    if (item.kind === 'kokoro') {
+      var spec = foreign[item.value.slice(7)];
+      return spec ? spec[0].split('-')[0] : 'en';
+    }
     var raw = String(item.lang || '').toLowerCase();
     var m = raw.match(/\b([a-z]{2})(?:[-_][a-z]{2})?\b/);
     if (m) return m[1];
@@ -308,10 +322,11 @@
     var langBar = dialog.querySelector('[data-voice-lang-bar]');
     if (langBar) {
       var activeCode = languageFilter === 'auto' ? detectedLang.code : languageFilter;
-      var names = { en: 'English', es: 'Spanish', fr: 'French', pt: 'Portuguese', de: 'German', it: 'Italian' };
-      var opts = [['auto', 'Book: ' + detectedLang.label], ['all', 'All languages'], ['en', 'English'], ['es', 'Spanish'], ['fr', 'French'], ['pt', 'Portuguese'], ['de', 'German'], ['it', 'Italian']];
-      var note = activeCode !== 'en' && activeCode !== 'all'
-        ? '<span class="voice-lang-note">Kokoro AI currently supports English only; showing ' + escHtml(names[activeCode] || activeCode) + ' device/cloud voices first.</span>'
+      var names = { en: 'English', es: 'Spanish', fr: 'French', pt: 'Portuguese', hi: 'Hindi', it: 'Italian', de: 'German', ar: 'Arabic', zh: 'Chinese', ja: 'Japanese' };
+      var opts = [['auto', 'Book: ' + detectedLang.label], ['all', 'All languages'], ['en', 'English'], ['es', 'Spanish'], ['fr', 'French'], ['pt', 'Portuguese'], ['hi', 'Hindi'], ['it', 'Italian'], ['de', 'German'], ['ar', 'Arabic'], ['zh', 'Chinese'], ['ja', 'Japanese']];
+      var supported = Object.values(foreign).some(function (entry) { return entry[0].split('-')[0] === activeCode; });
+      var note = !supported && activeCode !== 'en' && activeCode !== 'all'
+        ? '<span class="voice-lang-note">No Kokoro narrator for this language. Showing ' + escHtml(names[activeCode] || activeCode) + ' device/cloud voices.</span>'
         : '';
       langBar.innerHTML = '<label class="voice-lang-select"><span>Language</span><select data-voice-lang aria-label="Narration language">' +
         opts.map(function (o) { return '<option value="' + o[0] + '"' + (languageFilter === o[0] ? ' selected' : '') + '>' + escHtml(o[1]) + '</option>'; }).join('') +
@@ -340,7 +355,7 @@
     var html = '', group = null, shown = 0;
     items.forEach(function (item) {
       if (filterType !== 'all' && item.kind !== filterType) return;
-      if (activeLang !== 'all' && activeLang !== 'en' && item.kind === 'kokoro' && filterType !== 'kokoro') return;
+      if (activeLang !== 'all' && item.kind === 'kokoro' && langCodeFor(item) !== activeLang) return;
       if (activeLang !== 'all' && item.kind !== 'kokoro' && item.value && langCodeFor(item) !== activeLang) return;
       if (needle && (item.name + ' ' + item.lang + ' ' + item.tag + ' ' + item.group).toLowerCase().indexOf(needle) === -1) return;
       var heading = item.kind === 'kokoro' ? 'Kokoro AI · On device' : item.kind === 'google' ? 'Google narration' : 'Device voices';
@@ -711,7 +726,7 @@
           webAudioPreview(value, source, isCurrent, function () {
             previewingValue = ''; clearRowStates(); setStatus('');
           }, function () {
-            if (window.echoKokoro && typeof window.echoKokoro.isReady === 'function' && window.echoKokoro.isReady()) {
+            if (!foreign[value.slice(7)] && window.echoKokoro && typeof window.echoKokoro.isReady === 'function' && window.echoKokoro.isReady()) {
               markRow(value, 'loading');
               setStatus('Generating comparison sentence with loaded Kokoro model…');
               window.echoKokoro.preview(value, COMMON_SENTENCE, {
@@ -798,8 +813,11 @@
     var target = event.target;
     if (!target) return;
     if (target.matches && target.matches('[data-voice-lang]')) {
+      stopAllPreviews();
+      pending = nativeSelect()?.value || '';
       languageFilter = target.value || 'auto';
       renderList();
+      refreshSelection();
       updateModeButtons();
       return;
     }
