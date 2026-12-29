@@ -1,0 +1,141 @@
+/* Audiobook storage panel and small reader download indicator. */
+.reader-ui .audiobook-indicator {
+  display: inline-flex; align-items: center; gap: 7px; max-width: 190px; min-height: 34px;
+  padding: 5px 11px; border: 1px solid rgba(var(--reader-accent-rgb, 224,36,232), .42); border-radius: 999px;
+  background: rgba(var(--reader-accent-rgb, 224,36,232), .1); color: var(--reader-highlight, #f3b0f4);
+  font: 600 11px/1.2 var(--sans, sans-serif); cursor: pointer; white-space: nowrap;
+}
+.reader-ui .audiobook-indicator[hidden] { display: none; }
+.reader-ui .audiobook-indicator:hover { border-color: var(--reader-accent, #e024e8); background: rgba(var(--reader-accent-rgb, 224,36,232), .18); }
+.reader-ui .audiobook-indicator:focus-visible { outline: 2px solid var(--reader-accent, #e024e8); outline-offset: 2px; }
+.reader-ui .audiobook-indicator-text { overflow: hidden; text-overflow: ellipsis; }
+.reader-ui .audiobook-indicator-spin {
+  flex: none; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: audiobook-spin .8s linear infinite;
+}
+@keyframes audiobook-spin { to { transform: rotate(360deg); } }
+
+.reader-ui .audiobook-dialog {
+  width: min(500px, calc(100vw - 24px)); max-width: none; height: min(760px, calc(100dvh - 28px)); max-height: none;
+  margin: auto; padding: 0; overflow: hidden; color: var(--text, #f2faff);
+  border: 1px solid rgba(var(--reader-accent-rgb, 224,36,232), .32); border-radius: 22px;
+  background: var(--card, #0b0a11); box-shadow: 0 30px 100px #000b;
+}
+.reader-ui .audiobook-dialog::backdrop { background: #000b; backdrop-filter: blur(5px); }
+.reader-ui .audiobook-sheet { display: flex; flex-direction: column; height: 100%; min-height: 0; font-family: var(--sans, sans-serif); }
+.reader-ui .audiobook-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 20px 20px 12px; }
+.reader-ui .audiobook-head .eyebrow { display: block; color: var(--muted, #a6b4c5); font-size: 9.5px; letter-spacing: .16em; }
+.reader-ui .audiobook-head h2 { margin: 4px 0 0; color: var(--text, #f2faff); font: 550 21px/1.2 var(--serif, 'Sora', sans-serif); letter-spacing: -.03em; }
+.reader-ui .audiobook-close {
+  display: grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0;
+  border: 1px solid var(--line, #252e3d); border-radius: 50%; background: transparent; color: var(--muted, #a6b4c5); cursor: pointer;
+}
+.reader-ui .audiobook-close:hover { color: var(--text, #f2faff); border-color: var(--reader-accent, #e024e8); }
+.reader-ui .audiobook-close:focus-visible { outline: 2px solid var(--reader-accent, #e024e8); outline-offset: 2px; }
+.reader-ui .audiobook-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 20px 20px; scrollbar-width: thin; scrollbar-color: var(--line, #252e3d) transparent; }
+
+.reader-ui .audiobook-book-card {
+  margin-bottom: 14px; padding: 14px 15px; border: 1px solid var(--line, #252e3d); border-radius: 15px;
+  background: linear-gradient(145deg, rgba(var(--reader-accent-rgb, 224,36,232), .09), var(--card, #101018));
+}
+.reader-ui .audiobook-book-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text, #f2faff); font: 600 16px/1.3 var(--serif, 'Sora', sans-serif); letter-spacing: -.02em; }
+.reader-ui .audiobook-book-author { margin-top: 3px; color: var(--muted, #a6b4c5); font-size: 11px; }
+.reader-ui .audiobook-size-row { display: flex; align-items: baseline; gap: 8px; margin-top: 11px; flex-wrap: wrap; }
+.reader-ui .audiobook-size-row strong { color: var(--text, #f2faff); font: 600 24px/1.1 var(--serif, 'Sora', sans-serif); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.reader-ui .audiobook-size-row span { color: var(--muted, #a6b4c5); font-size: 11px; }
+.reader-ui .audiobook-ready-row { display: flex; align-items: baseline; gap: 5px; margin-top: 7px; flex-wrap: wrap; color: var(--reader-highlight, #ef4af2); font-size: 11px; font-weight: 600; }
+.reader-ui .audiobook-ready-row span { margin-left: auto; color: var(--muted, #a6b4c5); font-weight: 400; }
+.reader-ui .audiobook-bar { height: 6px; margin-top: 9px; border-radius: 999px; background: #ffffff14; overflow: hidden; }
+.reader-ui .audiobook-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--reader-primary, #7b2cbf), var(--reader-accent, #e024e8)); transition: width .25s ease; }
+
+.reader-ui .audiobook-warning { margin: 0 0 12px; padding: 10px 12px; border: 1px solid rgba(240, 189, 139, .3); border-radius: 11px; background: rgba(240, 189, 139, .08); color: #f0bd8b; font-size: 11px; line-height: 1.5; }
+.reader-ui .audiobook-job { margin-bottom: 14px; padding: 13px 14px; border: 1px solid rgba(var(--reader-accent-rgb, 224,36,232), .35); border-radius: 14px; background: rgba(var(--reader-accent-rgb, 224,36,232), .07); }
+.reader-ui .audiobook-job.is-complete { border-color: rgba(var(--reader-accent-rgb, 224,36,232), .28); }
+.reader-ui .audiobook-job-head { display: grid; gap: 3px; }
+.reader-ui .audiobook-job-head strong { color: var(--text, #f2faff); font-size: 12.5px; font-weight: 600; }
+.reader-ui .audiobook-job-head span { overflow-wrap: anywhere; color: var(--muted, #a6b4c5); font-size: 11px; line-height: 1.4; }
+.reader-ui .audiobook-job-bar { height: 5px; margin-top: 10px; border-radius: 999px; background: #ffffff14; overflow: hidden; }
+.reader-ui .audiobook-job-bar i { display: block; height: 100%; border-radius: inherit; background: var(--reader-accent, #e024e8); transition: width .2s ease; }
+.reader-ui .audiobook-job-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+
+.reader-ui .audiobook-primary-row { margin-bottom: 14px; }
+.reader-ui .audiobook-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 8px 13px;
+  border: 1px solid var(--line, #252e3d); border-radius: 10px; background: var(--raised, #181821);
+  color: var(--text, #f2faff); font: 600 11.5px/1.2 var(--sans, sans-serif); cursor: pointer;
+}
+.reader-ui .audiobook-button:hover:not(:disabled) { border-color: rgba(var(--reader-accent-rgb, 224,36,232), .55); }
+.reader-ui .audiobook-button:disabled { opacity: .45; cursor: default; }
+.reader-ui .audiobook-button.is-primary {
+  border-color: rgba(var(--reader-accent-rgb, 224,36,232), 0.533);
+  background: linear-gradient(110deg, var(--reader-primary, #7b2cbf), var(--reader-primary, #7b2cbf) 55%, var(--reader-secondary, #00e5ff));
+  color: #f2faff;
+  box-shadow: 0 0 18px rgba(var(--reader-accent-rgb, 224,36,232), 0.157), inset 0 1px #ffffff20;
+}
+.reader-ui .audiobook-button.is-primary:hover:not(:disabled) {
+  box-shadow: 0 0 22px rgba(var(--reader-accent-rgb, 224,36,232), 0.204);
+  filter: brightness(1.06);
+}
+.reader-ui .audiobook-button.is-danger { border-color: rgba(255, 120, 150, .35); background: rgba(255, 83, 121, .08); color: #ff98b3; }
+.reader-ui .audiobook-button:focus-visible, .reader-ui .audiobook-quality-option:focus-visible, .reader-ui .audiobook-chapter-button:focus-visible { outline: 2px solid var(--reader-accent, #e024e8); outline-offset: 2px; }
+.reader-ui .audiobook-primary { width: 100%; min-height: 44px; }
+
+.reader-ui .audiobook-section { margin-top: 18px; }
+.reader-ui .audiobook-section h3 { margin: 0 0 9px; color: var(--text, #f2faff); font: 600 13px/1.3 var(--sans, sans-serif); letter-spacing: -.01em; }
+.reader-ui .audiobook-duration, .reader-ui .audiobook-estimate, .reader-ui .audiobook-storage-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0;
+  border-bottom: 1px solid var(--line, #252e3d); color: var(--muted, #a6b4c5); font-size: 11.5px; line-height: 1.4;
+}
+.reader-ui .audiobook-duration strong, .reader-ui .audiobook-storage-row strong { color: var(--text, #f2faff); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.reader-ui .audiobook-estimate { border-bottom: 0; padding-bottom: 2px; }
+.reader-ui .audiobook-estimate strong { color: var(--reader-highlight, #ef4af2); font: 600 21px/1.2 var(--serif, 'Sora', sans-serif); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.reader-ui .audiobook-quality-label { margin: 12px 0 6px; color: var(--muted, #a6b4c5); font-size: 10px; text-transform: uppercase; letter-spacing: .1em; }
+.reader-ui .audiobook-quality-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-bottom: 8px; }
+.reader-ui .audiobook-quality-option {
+  display: grid; gap: 2px; padding: 8px 7px; border: 1px solid var(--line, #252e3d); border-radius: 10px;
+  background: transparent; color: var(--muted, #a6b4c5); text-align: center; cursor: pointer; font-family: var(--sans, sans-serif);
+}
+.reader-ui .audiobook-quality-option strong { color: var(--text, #f2faff); font-size: 10.5px; font-weight: 600; }
+.reader-ui .audiobook-quality-option span { font-size: 9.5px; }
+.reader-ui .audiobook-quality-option.is-active { border-color: var(--reader-accent, #e024e8); background: rgba(var(--reader-accent-rgb, 224,36,232), .12); }
+.reader-ui .audiobook-quality-option.is-active span { color: var(--reader-highlight, #ef4af2); }
+.reader-ui .audiobook-note { margin: 7px 0 0; color: var(--dim, #77889b); font-size: 10px; line-height: 1.55; }
+
+.reader-ui .audiobook-chapters { display: grid; gap: 7px; }
+.reader-ui .audiobook-chapter, .reader-ui .audiobook-saved-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 11px;
+  border: 1px solid var(--line, #252e3d); border-radius: 12px; background: var(--card, #101018);
+}
+.reader-ui .audiobook-listen-note { margin: -6px 0 10px; }
+.reader-ui .audiobook-other-job { border-color: var(--line, #252e3d); background: var(--card, #101018); }
+.reader-ui .audiobook-chapter-info { min-width: 0; display: grid; gap: 2px; }
+.reader-ui .audiobook-chapter-info strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text, #f2faff); font-size: 12px; font-weight: 600; }
+.reader-ui .audiobook-chapter-info span { color: var(--muted, #a6b4c5); font-size: 10.5px; line-height: 1.35; }
+.reader-ui .audiobook-chapter-actions { flex: none; display: flex; align-items: center; gap: 6px; }
+.reader-ui .audiobook-chapter-button {
+  min-height: 32px; padding: 6px 10px; border: 1px solid rgba(var(--reader-accent-rgb, 224,36,232), .35); border-radius: 9px;
+  background: rgba(var(--reader-accent-rgb, 224,36,232), .08); color: var(--reader-highlight, #ef4af2);
+  font: 600 10.5px/1.2 var(--sans, sans-serif); cursor: pointer; white-space: nowrap;
+}
+.reader-ui .audiobook-chapter-button:hover { border-color: var(--reader-accent, #e024e8); }
+.reader-ui .audiobook-chapter-button.is-danger { border-color: rgba(255, 120, 150, .3); background: transparent; color: #ff98b3; }
+.reader-ui .audiobook-chapter-working { color: var(--reader-highlight, #ef4af2); font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+.reader-ui .audiobook-device { padding-top: 4px; border-top: 1px solid var(--line, #252e3d); }
+.reader-ui .audiobook-foot { margin-top: 19px; padding-top: 14px; border-top: 1px solid var(--line, #252e3d); }
+.reader-ui .audiobook-delete { width: 100%; min-height: 42px; }
+.reader-ui .audiobook-dialog [hidden] { display: none; }
+
+@media (max-width: 700px) {
+  .reader-ui .reader-head .audiobook-indicator { grid-column: 1 / -1; max-width: none; width: 100%; justify-content: center; }
+}
+@media (max-width: 520px) {
+  .reader-ui .audiobook-dialog { width: calc(100vw - 16px); height: min(720px, calc(100dvh - 20px)); border-radius: 18px; }
+  .reader-ui .audiobook-head { padding: 16px 15px 10px; }
+  .reader-ui .audiobook-scroll { padding: 0 15px 16px; }
+  .reader-ui .audiobook-quality-option { padding: 8px 4px; }
+  .reader-ui .audiobook-size-row strong { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-ui .audiobook-indicator-spin { animation: none; }
+  .reader-ui .audiobook-bar i, .reader-ui .audiobook-job-bar i { transition: none; }
+}

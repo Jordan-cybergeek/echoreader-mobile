@@ -54,10 +54,25 @@ for (const input of [canonical, '😀'.repeat(400), '!!!\n…\n' + 'á\u0301'.re
     assert.ok(!(last >= 0xD800 && last <= 0xDBFF && next >= 0xDC00 && next <= 0xDFFF), 'Speech chunks never split an emoji surrogate pair');
   }
 }
+
+const phrase = 'Dr. Clarke carried the last letter through the quiet streets of Cape Town. ';
+const passage = phrase+'“Is that you?” she asked.\n\nThe train arrived at 3.15 p.m. sharp.';
+const narrated = context.speechChunks(passage,true);
+assert.equal(narrated[0],phrase+'“Is that you?” ','Preserve complete sentences instead of splitting at character 64');
+assert.ok(narrated.some(s=>s.endsWith('\n\n')),'Pause at the paragraph');
+assert.equal(narrated.join(''),passage);
+const clause = 'When the last train finally reached the empty platform, ';
+assert.equal(context.speechChunks(clause+'she saw the old clock that her father had repaired last spring.',true)[0],clause+'she saw the old clock that her father had repaired last spring.');
+for(const text of ['Hello. '.repeat(300), 'A'.repeat(87)+'🌍'+'Z'.repeat(200), 'Mr. James\n\nShort\n\nline.\n\n','a'.repeat(10000), '1.25 minutes. '.repeat(25)]) {
+  const pieces=context.speechChunks(text,true);
+  assert.equal(pieces.join(''),text);
+  assert.ok(pieces.every(c=>c.trim().length<=320 && !/[\uD800-\uDBFF]$/.test(c)));
+}
+
 const kokoroText = 'Kokoro narration should prepare shorter passages. '.repeat(12);
 const kokoroChunks = context.speechChunks(kokoroText, true);
 assert.equal(kokoroChunks.join(''), kokoroText, 'Kokoro chunks preserve all passage text');
-assert.ok(kokoroChunks.every(chunk => chunk.length <= 64), 'WASM Kokoro passages stay small enough to avoid long per-chunk generation stalls');
+assert.ok(kokoroChunks.every(chunk => chunk.length <= 320), 'Kokoro uses complete, bounded sentence passages instead of fixed 64-character splits');
 const selected = canonical.indexOf('coração');
 context.playFromCharacter('sample', selected);
 assert.ok(recorded.utterances[0].text.startsWith('coração'), 'The selected word is spoken first, rather than skipped');

@@ -40,10 +40,88 @@ function cover(book, extra = '') {
 }
 function card(b){return `<article class="book-card" data-open="${esc(b.id)}" tabindex="0" role="button" aria-label="Open ${esc(b.title)}">${cover(b)}<div class="book-title">${esc(b.title)}</div><div class="book-author">${esc(b.author)}</div>${photoCredit(b)}<div class="progress"><i style="width:${Number(b.progress)||0}%"></i></div></article>`}
 let readerRouted=false;
+let homeShelfCarouselCleanup=null;
+function mountHomeShelfCarousel(){
+ const section=document.querySelector('#view .home-shelf');
+ const carousel=section?.querySelector('[data-home-shelf-carousel]');
+ if(!section||!carousel)return;
+ const track=carousel.querySelector('.home-shelf-track');
+ const slides=Array.from(carousel.querySelectorAll('.home-shelf-slide'));
+ const dots=Array.from(section.querySelectorAll('[data-home-shelf-to]'));
+ const pauseButton=section.querySelector('[data-home-shelf-toggle]');
+ if(!slides.length)return;
+ const reducedMotion=typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let currentIndex=0, timer=null, isVisible=false, isHovering=false, hasFocus=false, userPaused=false, observer=null;
+ const stop=()=>{if(timer!==null){window.clearInterval(timer);timer=null}};
+ const show=(index)=>{
+  currentIndex=(index+slides.length)%slides.length;
+  track.style.transform=`translateX(-${currentIndex*100}%)`;
+  slides.forEach((slide,slideIndex)=>{
+   const inactive=slideIndex!==currentIndex;
+   slide.setAttribute('aria-hidden',String(inactive));
+   slide.inert=inactive;
+  });
+  dots.forEach((dot,dotIndex)=>{
+   if(dotIndex===currentIndex)dot.setAttribute('aria-current','true');
+   else dot.removeAttribute('aria-current');
+  });
+ };
+ const start=()=>{
+  if(timer!==null||slides.length<2||reducedMotion||userPaused||isHovering||hasFocus||!isVisible||document.hidden)return;
+  timer=window.setInterval(()=>show(currentIndex+1),5000);
+ };
+ const onControlClick=(event)=>{
+  const control=event.target.closest('[data-home-shelf-step],[data-home-shelf-to],[data-home-shelf-toggle]');
+  if(!control||!section.contains(control))return;
+  if(control.hasAttribute('data-home-shelf-toggle')){
+   userPaused=!userPaused;
+   control.textContent=userPaused?'Play':'Pause';
+   control.setAttribute('aria-label',userPaused?'Resume slideshow':'Pause slideshow');
+   control.setAttribute('aria-pressed',String(userPaused));
+   if(userPaused)stop();else start();
+   return;
+  }
+  if(control.hasAttribute('data-home-shelf-to'))show(Number(control.dataset.homeShelfTo));
+  else show(currentIndex+Number(control.dataset.homeShelfStep));
+  stop();
+  start();
+ };
+ const onPointerEnter=()=>{isHovering=true;stop()};
+ const onPointerLeave=()=>{isHovering=false;start()};
+ const onFocusIn=()=>{hasFocus=true;stop()};
+ const onFocusOut=(event)=>{if(!section.contains(event.relatedTarget)){hasFocus=false;start()}};
+ const onVisibilityChange=()=>{if(document.hidden)stop();else start()};
+ show(0);
+ if(pauseButton&&reducedMotion)pauseButton.hidden=true;
+ section.addEventListener('click',onControlClick);
+ section.addEventListener('mouseenter',onPointerEnter);
+ section.addEventListener('mouseleave',onPointerLeave);
+ section.addEventListener('focusin',onFocusIn);
+ section.addEventListener('focusout',onFocusOut);
+ document.addEventListener('visibilitychange',onVisibilityChange);
+ if('IntersectionObserver' in window){
+  observer=new IntersectionObserver(entries=>{
+   isVisible=entries.some(entry=>entry.isIntersecting);
+   if(isVisible)start();else stop();
+  },{threshold:.2});
+  observer.observe(section);
+ }else{isVisible=true;start()}
+ homeShelfCarouselCleanup=()=>{
+  stop();
+  if(observer)observer.disconnect();
+  section.removeEventListener('click',onControlClick);
+  section.removeEventListener('mouseenter',onPointerEnter);
+  section.removeEventListener('mouseleave',onPointerLeave);
+  section.removeEventListener('focusin',onFocusIn);
+  section.removeEventListener('focusout',onFocusOut);
+  document.removeEventListener('visibilitychange',onVisibilityChange);
+ };
+}
 function route(){return location.hash.slice(1).split('/')[0]||'home'}
 function nav(){const page=route();const selected=page==='read'?'books':page==='discover'?'books':page==='pricing'?'you':page;document.querySelectorAll('[data-nav]').forEach(a=>{const active=a.dataset.nav===selected;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
-function render(){if(typeof syncEchoAssistantAccess==='function')syncEchoAssistantAccess();if(typeof ensureEchoReaderSamples==='function'){const previousCount=state.books.length;ensureEchoReaderSamples();if(state.books.length>previousCount&&typeof recordReaderNotification==='function')recordReaderNotification('Two short EchoReader sample books are ready in your library.',{title:'Your EchoReader collection',kind:'update'})}const secure=location.hash.match(/^#(verify|reset)\?/);if(secure){document.querySelector('.app-shell').hidden=true;renderTokenPage(secure[1]);return}const openDialog=document.querySelector('#reader-dialog');if(readerRouted&&openDialog&&openDialog.open&&route()!=='read'){readerRouted=false;try{openDialog.close()}catch{}}nav();const page=route();document.querySelector('.app-shell').classList.toggle('is-admin',page==='admin');if(page==='admin')document.querySelector('#global-search').value='';const view=document.querySelector('#view');const q=document.querySelector('#global-search').value.trim().toLowerCase();if(q){view.innerHTML=searchPage(q);renderAvatar();if(typeof mountLibraryActions==='function')mountLibraryActions();if(typeof mountReaderNotifications==='function')mountReaderNotifications();return}const renders={home:homePage,books:booksPage,plans:plansPage,pricing:pricingPage,discover:discoverPage,you:youPage,read:readerRoute,admin:adminPage};const enteringPlans=page==='plans'&&!view.querySelector('.reading-plans');
+function render(){if(homeShelfCarouselCleanup){homeShelfCarouselCleanup();homeShelfCarouselCleanup=null}if(typeof syncEchoAssistantAccess==='function')syncEchoAssistantAccess();if(typeof ensureEchoReaderSamples==='function'){const previousCount=state.books.length;ensureEchoReaderSamples();if(state.books.length>previousCount&&typeof recordReaderNotification==='function')recordReaderNotification('Two short EchoReader sample books are ready in your library.',{title:'Your EchoReader collection',kind:'update'})}const secure=location.hash.match(/^#(verify|reset)\?/);if(secure){document.querySelector('.app-shell').hidden=true;renderTokenPage(secure[1]);return}const openDialog=document.querySelector('#reader-dialog');if(readerRouted&&openDialog&&openDialog.open&&route()!=='read'){readerRouted=false;try{openDialog.close()}catch{}}nav();const page=route();document.querySelector('.app-shell').classList.toggle('is-admin',page==='admin');if(page==='admin')document.querySelector('#global-search').value='';const view=document.querySelector('#view');const q=document.querySelector('#global-search').value.trim().toLowerCase();if(q){view.innerHTML=searchPage(q);renderAvatar();if(typeof mountLibraryActions==='function')mountLibraryActions();if(typeof mountReaderNotifications==='function')mountReaderNotifications();return}const renders={home:homePage,books:booksPage,plans:plansPage,pricing:pricingPage,discover:discoverPage,you:youPage,read:readerRoute,admin:adminPage};const enteringPlans=page==='plans'&&!view.querySelector('.reading-plans');
 view.innerHTML=(renders[page]||homePage)();
+mountHomeShelfCarousel();
 if(enteringPlans)view.firstElementChild.dataset.motion='enter';
 if(page==='admin')mountAdminFeaturePanels();else if(currentUser&&!userCan('platform.sync'))view.insertAdjacentHTML('afterbegin','<div class="account-restriction-banner" role="status">This account has restricted, read-only access. Contact support if you need more permissions.</div>');renderAvatar();renderPlayer();if(typeof mountLibraryActions==='function')mountLibraryActions();if(typeof mountReaderNotifications==='function')mountReaderNotifications();mountUserNotifications();mountUiSoundSettings();if(typeof mountReaderAppearance==='function')mountReaderAppearance();if(typeof mountReaderTour==='function')mountReaderTour();if(page==='read'){readerRouted=true;openReader(decodeURIComponent(location.hash.split('/')[1]||''))};if(page==='admin')loadAdminDashboard(adminCurrentPage);}
 function readerRoute(){return '<div class="page"><div class="empty">Opening your reader…</div></div>'}
@@ -86,7 +164,7 @@ window.echoTtsRange=(token,start,end)=>{
 };
 window.echoNativeVoicesReady=()=>{
  loadVoices();
- document.querySelectorAll('#reader-voice, #voice-setting').forEach(select=>{select.innerHTML=voiceOptions()});
+ document.querySelectorAll('#reader-voice, #voice-setting').forEach(select=>{select.innerHTML=voiceOptions()});window.echoVoicePicker?.sync?.();
  if(state.player)renderPlayer();
  syncNativeBook();
 };
@@ -130,9 +208,56 @@ function voiceFor(){loadVoices();if(state.voice){const picked=voiceList.find(v=>
 function currentVoiceName(){const v=voiceFor();return v?v.name:'device voice'}
 function speechChunks(text,kokoro=false){
  const source=String(text||'');const chunks=[];let start=0;
+
+ // Keep source slices exact. Page following and tap-to-read use UTF-16 offsets.
+ if(kokoro){
+  while(start<source.length){
+   // Prefer complete sentences and paragraphs; only fall back to a long word boundary.
+   const max=320;
+   const part=source.slice(start,start+max+1);
+   const sentences=[],clauses=[],spaces=[];
+   let paragraph=0;
+   for(const gap of part.matchAll(/\s+/gu)){
+    const i=gap.index;
+    if(i>max)break;
+    const before=part.slice(0,i);
+    const after=gap.index+gap[0].length;
+    if(!before.trim())continue;
+    const cut=Math.min(after,max);
+    const heading=/^(?:chapter|part|book|section|prologue|epilogue)\b/i.test(before.trim()) && gap[0].includes('\n');
+    if(heading || /\n\s*\n/u.test(gap[0])){
+     paragraph=cut;
+     break;
+    }
+    if(/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|Rev|Capt|Gen|Sr|Jr|St|No|Fig|vs|e\.g|i\.e)|\b[A-Z])\.$/iu.test(before)
+       || /(?:\b[A-Za-z]\.){2,}$/u.test(before)
+       || (/[-\u00ad]$/u.test(before) && gap[0].includes('\n')))continue;
+    spaces.push(cut);
+    if(/[.!?…]["'”’)\]]*$/u.test(before))sentences.push(cut);
+    else if(/[,;:—–]["'”’)\]]*$/u.test(before))clauses.push(cut);
+   }
+   // Give a paragraph its own pause. Group short sentences when they fit.
+   const available=paragraph || (part.length<=max ? part.length : 0);
+   const complete=sentences.filter(n=>n<=280).pop();
+   let size=available>24 && complete>=24 ? complete : available;
+   if(!size){
+    size=complete || sentences[0] ||
+         clauses.filter(n=>n>=28 && n<=80).pop() || clauses.find(n=>n>=28) ||
+         spaces.filter(n=>n<=68).pop() || spaces[0] || max;
+   }
+   let end=start+size;
+   if(end<source.length && /[\uD800-\uDBFF]/.test(source[end-1]) && /[\uDC00-\uDFFF]/.test(source[end]))end--;
+   while(end<source.length && /\s/u.test(source[end]))end++;
+   const chunk=source.slice(start,end);
+   if(chunk.trim() || !chunks.length)chunks.push(chunk);
+   else chunks[chunks.length-1]+=chunk;
+   start=end;
+  }
+  return chunks;
+ }
  while(start<source.length){
-  const limit=kokoro ? 64 : 260;
-  const minimum=kokoro ? 32 : 80;
+  const limit=260;
+  const minimum=80;
   let end=Math.min(source.length,start+limit);
   if(end<source.length){
    const segment=source.slice(start,end);let cut=-1;let match;
@@ -226,7 +351,8 @@ function playFromPosition(id,position,exactOffset,quiet=false){
  const exact=Number.isFinite(exactOffset);let offset=exact?Math.max(0,Math.min(text.length,Math.floor(exactOffset))):Math.floor(((target>=duration?0:target)/duration)*text.length);
  if(!exact&&offset>0&&/\S/u.test(text[offset-1]||''))while(offset<text.length&&/\S/u.test(text[offset]))offset++;
  if(!text.slice(offset).trim()){if(exact)return;offset=0}
- const chunks=speechChunks(text.slice(offset),Boolean(window.echoKokoro?.selected()));if(!chunks.length)return;
+ const chunks=window.echoKokoro?.selected() ? echoKokoro.chunksFrom(b,text,offset) : speechChunks(text.slice(offset));
+ if(!chunks.length)return;
  // Invalidate old boundary/audio callbacks before cancellation can fire their events.
  ++playbackGeneration;try{window.echoKokoro?.stop();window.echoCloudPlayback?.stop()}catch{}try{if(window.speechSynthesis)window.speechSynthesis.cancel()}catch{}
  nativeVoiceStop();stopPlaybackTimer();stopVoiceWatchdog();narrationTiming=null;
@@ -303,13 +429,22 @@ function homePage(){
   </section>` : ''}
   ${additionalShelfBooks.length ? `<section class="home-shelf" aria-labelledby="home-more-title">
     <div class="section-head"><h2 id="home-more-title">More to explore</h2><a href="#discover">Discover more &rsaquo;</a></div>
-    <div class="shelf-strip" aria-label="More books from your shelf">
-      ${additionalShelfBooks.map(book=>`<button class="home-shelf-card" type="button" data-read="${esc(book.id)}">
-        ${cover(book)}
-        <strong>${esc(book.title)}</strong>
-        <small>${esc(book.author || 'Your collection')}</small>
-      </button>`).join('')}
+    <div class="home-shelf-carousel" data-home-shelf-carousel role="group" aria-roledescription="carousel" aria-label="More books from your shelf">
+      <div class="home-shelf-track">
+        ${additionalShelfBooks.map((book,index)=>`<div class="home-shelf-slide" role="group" aria-roledescription="slide" aria-label="${index+1} of ${additionalShelfBooks.length}" aria-hidden="${index!==0}" ${index?'inert':''}>
+          <button class="home-shelf-card" type="button" data-read="${esc(book.id)}">
+            <span class="home-shelf-thumb">${cover(book)}</span>
+            <span class="home-shelf-meta"><strong>${esc(book.title)}</strong><small>${esc(book.author || 'Your collection')}</small></span>
+          </button>
+        </div>`).join('')}
+      </div>
     </div>
+    ${additionalShelfBooks.length>1?`<div class="home-shelf-controls" role="group" aria-label="Slideshow controls">
+      <button type="button" data-home-shelf-step="-1" aria-label="Previous book">&lsaquo;</button>
+      <div class="home-shelf-dots">${additionalShelfBooks.map((book,index)=>`<button type="button" data-home-shelf-to="${index}" aria-label="Show book ${index+1} of ${additionalShelfBooks.length}" ${index===0?'aria-current="true"':''}></button>`).join('')}</div>
+      <button type="button" data-home-shelf-toggle aria-label="Pause slideshow" aria-pressed="false">Pause</button>
+      <button type="button" data-home-shelf-step="1" aria-label="Next book">&rsaquo;</button>
+    </div>`:''}
   </section>` : ''}
  </div>`;
 }
@@ -467,7 +602,8 @@ function refreshReaderTransport(){
  button.setAttribute('aria-label',label+' narration');
  window.echoKokoro?.syncStatus();
 }
-function openReader(id,paged=false){const b=state.books.find(x=>x.id===id);if(!b)return;activeBook=b;const d=document.querySelector('#reader-dialog');document.querySelector('#reader-content').innerHTML=`<div class="reader-head"><strong>${esc(b.title)}</strong><div class="reader-toolbar"><select id="reader-voice" aria-label="Reading voice">${voiceOptions()}</select><select id="reader-speed" aria-label="Narration speed">${[0.75,0.9,1,1.1,1.25,1.5].map(x=>`<option value="${x}" ${state.speed===x?'selected':''}>${x}×</option>`).join('')}</select><button class="btn small primary" data-listen="${esc(b.id)}">${uiIcon('play',16)} Listen</button><button class="btn small" data-close-reader>Close</button></div><div class="voice-wait" hidden><span role="status" data-voice-status="${esc(b.id)}"></span><button type="button" data-use-device>Use device voice</button></div></div><article class="reader-body">${paged && b.text?'':esc(b.text||'This book has no readable text yet. Import a .epub, .txt, .md or .pdf book to read it here.')}</article>`;if(!d.open)d.showModal();refreshReaderTransport();if(typeof mountLibraryActions==='function')mountLibraryActions()}
+function voiceLabelFor(value){try{const tmp=document.createElement('div');tmp.innerHTML=voiceOptions();const opts=Array.from(tmp.querySelectorAll('option'));const hit=opts.find(o=>o.value===value)||opts.find(o=>o.selected)||opts[0];return hit?hit.textContent.trim():'Choose a voice'}catch{return 'Choose a voice'}}
+function openReader(id,paged=false){const b=state.books.find(x=>x.id===id);if(!b)return;activeBook=b;const d=document.querySelector('#reader-dialog');document.querySelector('#reader-content').innerHTML=`<div class="reader-head"><strong>${esc(b.title)}</strong><div class="reader-toolbar"><div class="reader-voice-picker"><button type="button" class="reader-voice-chip" data-voice-picker-open aria-haspopup="dialog" aria-controls="voice-picker-dialog" aria-label="Change narrator voice"><span class="reader-voice-chip-label" aria-hidden="true">Narrator</span><span class="reader-voice-current" data-voice-current>${esc(voiceLabelFor(state.voice))}</span><span class="reader-voice-chevron" aria-hidden="true">▾</span></button><select id="reader-voice" class="reader-voice-native" tabindex="-1" aria-hidden="true">${voiceOptions()}</select></div><select id="reader-speed" aria-label="Narration speed">${[0.75,0.9,1,1.1,1.25,1.5].map(x=>`<option value="${x}" ${state.speed===x?'selected':''}>${x}×</option>`).join('')}</select><button class="btn small primary" data-listen="${esc(b.id)}">${uiIcon('play',16)} Listen</button><button class="btn small" data-close-reader>Close</button></div><div class="voice-wait" hidden><span role="status" data-voice-status="${esc(b.id)}"></span><button type="button" data-kokoro-all hidden>Prepare all</button><button type="button" data-kokoro-clear hidden>Clear saved audio</button><button type="button" data-use-device>Use device voice</button></div></div><article class="reader-body">${paged && b.text?'':esc(b.text||'This book has no readable text yet. Import a .epub, .txt, .md or .pdf book to read it here.')}</article>`;window.echoVoicePicker?.sync?.();if(!d.open)d.showModal();refreshReaderTransport();if(typeof mountLibraryActions==='function')mountLibraryActions()}
 function hideSplash(){try{if(window.echoHideSplash)window.echoHideSplash()}catch{}}
 function notify(s){if(typeof recordReaderNotification==='function')recordReaderNotification(s);playUiSound('notification');const t=document.querySelector('#toast');t.textContent=s;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600)}
 function openBook(id){const b=state.books.find(x=>x.id===id);if(!b)return;state.sessions++;save();trackActivity('book_open',b.title);location.hash=`read/${encodeURIComponent(id)}`}
