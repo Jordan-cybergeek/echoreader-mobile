@@ -14,11 +14,18 @@ await fs.mkdir(vendorCache, { recursive: true });
 const files = [
   'styles.css', 'theme.css', 'reader-ui.css', 'player.css', 'personal-pages.css',
   'reader-pages.css', 'reader-tour.css', 'library-actions.css', 'reader-notifications.css',
-  'reader-motion.css', 'reader-settings.css', 'reader-responsive.css', 'ui-icons.js', 'ui-sounds.js', 'app.js', 'reader-motion.js',
-  'reader-samples.js', 'library-actions.js', 'reader-notifications.js', 'reader-pages.js',
-  'reader-appearance.js', 'reader-settings.js', 'reader-reading-time.js', 'reader-tour.js', 'echo-reader-logo.jpeg',
+  'reader-motion.css', 'reader-settings.css', 'reader-voice-picker.css', 'reader-audiobook.css',
+  'reader-responsive.css', 'ui-icons.js', 'ui-sounds.js', 'reader-epub.js', 'reader-covers.js',
+  'app.js', 'reader-motion.js', 'reader-audio-codec.js', 'reader-kokoro.js', 'reader-audiobook.js',
+  'reader-voice-picker.js', 'reader-samples.js', 'library-actions.js', 'reader-notifications.js',
+  'reader-pages.js', 'reader-appearance.js', 'reader-settings.js', 'reader-reading-time.js',
+  'reader-tour.js', 'echo-reader-logo.jpeg',
   'assets/page-turn.mp3', 'assets/book-added.mp3', 'assets/notification.mp3',
 ];
+const voiceSamplesDir = path.join(source, 'voice-samples');
+for (const sample of (await fs.readdir(voiceSamplesDir)).sort()) {
+  if (/\.(?:mp3|wav)$/i.test(sample)) files.push('voice-samples/' + sample);
+}
 for (const name of files) {
   const target = path.join(destination, name);
   await fs.mkdir(path.dirname(target), { recursive: true });
@@ -58,8 +65,9 @@ for (const [name, url] of vendorFiles) {
 let html = await fs.readFile(path.join(source, 'index.html'), 'utf8');
 html = html.replace(/<title>[^<]*<\/title>/, '<title>EchoReader Test</title>');
 html = html.replace(/^\s*<script src="ai\.js[^\"]*" defer><\/script>\r?\n/m, '');
+html = html.replace(/^\s*<script src="memberships\.js[^\"]*" defer><\/script>\r?\n/m, '');
 html = html.replace(/<script src="app-start\.js[^\"]*" defer><\/script>/, '<script src="phone-test.js" defer></script>');
-const policy = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'";
+const policy = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'";
 html = html.replace('<meta name="viewport"', `<meta http-equiv="Content-Security-Policy" content="${policy}">\n  <meta name="viewport"`);
 await fs.writeFile(path.join(destination, 'phone-test.html'), html);
 await fs.copyFile(path.join(project, 'android-test', 'phone-test.js'), path.join(destination, 'phone-test.js'));
