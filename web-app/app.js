@@ -345,7 +345,7 @@ function beginNarrationChunk(index,source='device'){
 function playFromCharacter(id,offset){const book=state.books.find(item=>item.id===id);const text=book?playbackText(book):'';const at=Math.max(0,Math.floor(Number(offset)||0));return playFromPosition(id,0,at>=text.length&&text.length>0?0:at)}
 function playFromPosition(id,position,exactOffset,quiet=false){
  const b=state.books.find(x=>x.id===id);if(!b)return;
- if(window.echoKokoro && !echoKokoro.allow())return;
+ if(window.echoKokoro && !echoKokoro.allow(id))return;
  if(!window.echoKokoro?.selected()&&(!window.speechSynthesis||typeof SpeechSynthesisUtterance!=='function')&&!nativeVoice()){notify('Read aloud is not available on this device.');return}
  const text=playbackText(b)||'';if(!text.trim()){notify('This book has no text to read aloud yet.');return}
  const duration=estimateDuration(text);const target=Math.max(0,Math.min(duration,Number(position)||0));

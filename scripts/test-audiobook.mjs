@@ -368,3 +368,26 @@ assert.equal(passages[1], jumpPlan.chunks[jumpPlan.chunks.length - 1], 'Repriori
 synthDelay = 0;
 console.log('Verified missing storage, failed writes, corruption, quota, reload, account isolation, duplicate passages, scoped clearing and logout.');
 console.log('Verified per-book measured storage summary and dynamic reprioritisation on reading-position jump.');
+
+// Narrator-specific versions: switching narrator preserves existing recordings and exposes narratorVersions.
+context.currentUser = { id: 1 };
+const quietStats = await reloaded.collectStats('quiet');
+assert.ok(Array.isArray(quietStats.narratorVersions));
+assert.equal(quietStats.narratorVersions.length, 1);
+assert.equal(quietStats.narratorVersions[0].voice, 'kokoro:af_heart');
+assert.equal(quietStats.narratorVersions[0].name, 'Heart');
+assert.equal(quietStats.narratorVersions[0].accent, 'US English');
+assert.equal(quietStats.narratorVersions[0].complete, true);
+// Switch to Michael — Heart's recording stays preserved and listed in otherNarratorVersions.
+context.state.voice = 'kokoro:am_michael';
+const afterSwitch = await reloaded.collectStats('quiet');
+assert.equal(afterSwitch.readyChunks, 0);
+assert.equal(afterSwitch.otherNarratorVersions.length, 1);
+assert.equal(afterSwitch.otherNarratorVersions[0].voice, 'kokoro:af_heart');
+assert.ok(afterSwitch.bookBytes > 0);
+// Delete only Heart's narrator version without touching book data.
+const deletedHeart = await reloaded.deleteNarratorAudio('quiet', afterSwitch.otherNarratorVersions[0].id);
+assert.ok(deletedHeart > 0);
+assert.equal((await reloaded.collectStats('quiet')).bookBytes, 0);
+context.state.voice = 'kokoro:af_heart';
+console.log('Verified narrator-specific versions, preservation on voice switch, and per-narrator deletion.');

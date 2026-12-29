@@ -87,6 +87,10 @@
     if (!voiceId || !/^kokoro:/.test(String(voiceId))) return 'Device voice';
     return String(voiceId).slice(7).replace(/^[ab][fm]_/, '').replace(/^./, function (ch) { return ch.toUpperCase(); });
   }
+  function voiceAccentFor(voiceId) {
+    if (!voiceId || !/^kokoro:/.test(String(voiceId))) return 'Device';
+    return /^kokoro:b/.test(String(voiceId)) ? 'UK English' : 'US English';
+  }
 
   // ---- Chapter plan -------------------------------------------------------
   function chapterRanges(text, book) {
@@ -249,6 +253,52 @@
     return Array.from(map.values()).sort(function (a, b) { return b.bytes - a.bytes; });
   }
 
+  function collectNarratorVersions(bookEntries, plan, cache, activeVoice) {
+    var groups = new Map();
+    bookEntries.forEach(function (entry) {
+      if (!entry.voice) return;
+      var kbps = Number(entry.kbps) || 64;
+      var speed = Number(entry.speed) || 1;
+      var id = entry.voice + '|' + kbps + '|' + speed;
+      var group = groups.get(id) || {
+        id: id, voice: entry.voice, name: voiceNameFor(entry.voice), accent: voiceAccentFor(entry.voice),
+        kbps: kbps, speed: speed, bytes: 0, clips: 0, entriesByUrl: new Map()
+      };
+      group.bytes += entry.bytes;
+      group.clips++;
+      group.entriesByUrl.set(entry.url, entry);
+      groups.set(id, group);
+    });
+    var versions = Array.from(groups.values()).map(function (group) {
+      var ready = 0;
+      var total = plan ? plan.chunks.length : group.clips;
+      if (plan) {
+        var keys = keysForPlan(plan, group.voice, group.speed, group.kbps);
+        if (keys) {
+          for (var i = 0; i < keys.length; i++) {
+            if (group.entriesByUrl.has(keys[i])) ready++;
+          }
+        }
+      } else {
+        ready = group.clips;
+      }
+      var percent = total > 0 ? Math.min(100, Math.floor(ready / total * 100)) : 0;
+      return {
+        id: group.id, voice: group.voice, name: group.name, accent: group.accent,
+        kbps: group.kbps, speed: group.speed, bytes: group.bytes, clips: group.clips,
+        ready: ready, total: total, percent: percent, complete: total > 0 && ready === total
+      };
+    });
+    versions.sort(function (a, b) {
+      var aActive = a.voice === activeVoice ? 1 : 0;
+      var bActive = b.voice === activeVoice ? 1 : 0;
+      if (aActive !== bActive) return bActive - aActive;
+      if (a.ready !== b.ready) return b.ready - a.ready;
+      return b.bytes - a.bytes;
+    });
+    return versions;
+  }
+
   async function collectStats(bookId) {
     var account = ownerId();
     var book = bookById(bookId);
@@ -262,9 +312,15 @@
     var allBytes = entries.reduce(function (sum, entry) { return sum + entry.bytes; }, 0);
     var bookEntries = entries.filter(function (entry) { return entry.bookId === bookId; });
     var bookBytes = bookEntries.reduce(function (sum, entry) { return sum + entry.bytes; }, 0);
+    if (bookBytes > 0 && window.echoKokoro && typeof window.echoKokoro.markBookCached === 'function') {
+      window.echoKokoro.markBookCached(bookId);
+    }
     var savedBooks = collectByBook(entries);
+    var narratorVersions = collectNarratorVersions(bookEntries, plan, cache, info.voice);
+    var otherNarratorVersions = narratorVersions.filter(function (v) { return v.voice !== info.voice && v.bytes > 0; });
     var result = {
       bookId: bookId, plan: plan, entries: entries, allBytes: allBytes, bookBytes: bookBytes, savedBooks: savedBooks,
+      narratorVersions: narratorVersions, otherNarratorVersions: otherNarratorVersions,
       readyChunks: 0, readyChapters: 0, totalChunks: plan ? plan.chunks.length : 0,
       totalChapters: plan ? plan.chapters.length : 0, keyed: false,
       chapters: plan ? plan.chapters.map(function (chapter) {
@@ -832,6 +888,66 @@
       '<div class="audiobook-chapters">' + (rows || '<div class="audiobook-note">This book has no readable text yet.</div>') + '</div></section>';
   }
 
+  async function deleteNarratorAudio(bookId, versionId) {
+    syncOwner();
+    var parts = String(versionId || '').split('|');
+    var targetVoice = parts[0] || '';
+    var targetKbps = Number(parts[1]) || 0;
+    var targetSpeed = Number(parts[2]) || 0;
+    if (!targetVoice) return 0;
+    var account = ownerId();
+    if (activeJob && activeJob.bookId === bookId && activeJob.voice === targetVoice) cancelJob();
+    var cache = await openCache();
+    if (!cache) throw Error('Offline storage is unavailable');
+    var entries = await readCacheInfo(cache);
+    if (account !== ownerId()) return 0;
+    var keys = [];
+    entries.forEach(function (entry) {
+      if (entry.bookId !== bookId || entry.voice !== targetVoice) return;
+      if (targetKbps && entry.kbps && entry.kbps !== targetKbps) return;
+      if (targetSpeed && entry.speed && Math.abs(entry.speed - targetSpeed) > 0.01) return;
+      keys.push(entry.url);
+    });
+    if (!keys.length) return 0;
+    var removed = await removeKeys(cache, keys);
+    if (account !== ownerId()) return removed;
+    emit();
+    scheduleStatsRefresh();
+    return removed;
+  }
+
+  function applyNarratorSelection(voice, kbps, speed) {
+    var value = app();
+    if (!value || !voice) return;
+    if (kbps && window.EchoAudioCodec) window.EchoAudioCodec.setQuality(Number(kbps));
+    if (speed && Number.isFinite(Number(speed)) && Number(speed) > 0) value.speed = Number(speed);
+    value.voice = voice;
+    if (window.echoKokoro && typeof window.echoKokoro.approve === 'function') window.echoKokoro.approve();
+    document.querySelectorAll('#reader-voice, #voice-setting').forEach(function (el) { el.value = voice; });
+    if (window.echoVoicePicker && typeof window.echoVoicePicker.sync === 'function') window.echoVoicePicker.sync();
+    if (typeof save === 'function') save();
+  }
+
+  function sectionNarrators(stats, info) {
+    if (!stats || !Array.isArray(stats.narratorVersions) || !stats.narratorVersions.length) return '';
+    var rows = stats.narratorVersions.map(function (v) {
+      var status = v.complete ? 'Available offline' : (v.ready + '/' + v.total + ' passages');
+      var meta = [formatKbps(v.kbps), v.speed !== 1 ? v.speed + '×' : '', formatBytes(v.bytes), status].filter(Boolean).join(' · ');
+      var activeBadge = v.voice === info.voice ? ' · Active' : '';
+      var actions = '<button type="button" class="audiobook-chapter-button" data-ab-action="play-narrator" data-ab-id="' + esc(v.id) + '" data-ab-key="pn-' + esc(v.id) + '">Play</button>';
+      if (!v.complete) {
+        actions += '<button type="button" class="audiobook-chapter-button" data-ab-action="resume-narrator" data-ab-id="' + esc(v.id) + '" data-ab-key="rn-' + esc(v.id) + '">Resume</button>';
+      }
+      actions += '<button type="button" class="audiobook-chapter-button is-danger" data-ab-action="delete-narrator" data-ab-id="' + esc(v.id) + '" data-ab-key="dn-' + esc(v.id) + '" aria-label="Delete ' + esc(v.name) + ' recording">Delete</button>';
+      return '<div class="audiobook-saved-row">' +
+        '<div class="audiobook-chapter-info"><strong>' + esc(v.name + ' · ' + v.accent + activeBadge) + '</strong><span>' + esc(meta) + '</span></div>' +
+        '<div class="audiobook-chapter-actions">' + actions + '</div></div>';
+    }).join('');
+    return '<section class="audiobook-section" aria-labelledby="ab-narrators-title">' +
+      '<h3 id="ab-narrators-title">Downloaded narrators for this book</h3>' +
+      '<div class="audiobook-chapters">' + rows + '</div></section>';
+  }
+
   function sectionSavedBooks(stats, currentBookId) {
     if (!stats || !Array.isArray(stats.savedBooks) || !stats.savedBooks.length) return '';
     var rows = stats.savedBooks.map(function (entry) {
@@ -877,7 +993,8 @@
     var freeBytes = panelDevice && panelDevice.quota > 0 ? Math.max(0, panelDevice.quota - panelDevice.usage) : null;
     var insufficient = freeBytes !== null && remainingChunks > 0 && remainingEstimate > freeBytes;
     var lowSpace = freeBytes !== null && !insufficient && remainingChunks > 0 && (freeBytes - remainingEstimate) < 50000000;
-    var voiceLine = info.kokoro ? info.name + ' · Kokoro AI' : 'Device voice · Kokoro AI needed for download';
+    var voiceLine = info.kokoro ? (info.name + ' · ' + voiceAccentFor(info.voice) + ' · Kokoro AI') : 'Device voice · Kokoro AI needed for download';
+    var qualityLine = info.kokoro ? (' · ' + formatKbps(quality)) : '';
     var speedLine = info.speed !== 1 ? ' · ' + info.speed + '× speed' : '';
     var otherJob = activeJob && activeJob.bookId !== dialogBookId && (activeJob.status === 'running' || activeJob.status === 'paused' || activeJob.status === 'error') ? activeJob : null;
 
@@ -888,13 +1005,24 @@
     var html = '';
     html += '<section class="audiobook-book-card" aria-label="Book audio summary">' +
       '<div class="audiobook-book-title">' + esc(book.title) + '</div>' +
-      '<div class="audiobook-book-author">' + esc(voiceLine + speedLine) + '</div>' +
+      '<div class="audiobook-book-author">' + esc(voiceLine + qualityLine + speedLine) + '</div>' +
       '<div class="audiobook-size-row"><strong>' + esc(stats ? formatBytes(storedBytes) : '…') + '</strong>' +
-      '<span>~' + esc(formatBytes(estimate)) + ' estimated total</span></div>' +
+      '<span>' + esc(remainingChunks > 0 ? '~' + formatBytes(remainingEstimate) + ' remaining (' + formatBytes(estimate) + ' est. total)' : 'All passages saved') + '</span></div>' +
       '<div class="audiobook-ready-row"><strong>' + esc(percent) + '%</strong> available offline<span>' +
-      esc(allReady ? readyChapters + ' of ' + totalChapters + ' chapters ready' : remainingChunks + ' of ' + totalChunks + ' passages remaining') + '</span></div>' +
+      esc(allReady ? readyChapters + ' of ' + totalChapters + ' chapters ready (' + readyChunks + '/' + totalChunks + ' passages)' : readyChunks + ' of ' + totalChunks + ' passages downloaded') + '</span></div>' +
       '<div class="audiobook-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + percent + '" aria-label="Audiobook available offline"><i style="width:' + percent + '%"></i></div>' +
       '</section>';
+
+    if (info.kokoro && stats && readyChunks === 0 && stats.otherNarratorVersions && stats.otherNarratorVersions.length) {
+      var existing = stats.otherNarratorVersions[0];
+      html += '<section class="audiobook-job audiobook-other-job" role="status">' +
+        '<div class="audiobook-job-head"><strong>Downloaded recording uses ' + esc(existing.name) + ' (' + esc(existing.accent) + ')</strong>' +
+        '<span>' + esc(existing.ready + ' of ' + existing.total + ' passages · ' + formatKbps(existing.kbps) + ' · ' + formatBytes(existing.bytes) + '. Generating with ' + info.name + ' keeps ' + existing.name + '’s recording and uses ~' + formatBytes(estimate) + ' additional storage.') + '</span></div>' +
+        '<div class="audiobook-job-actions">' +
+        '<button type="button" class="audiobook-button is-primary" data-ab-action="play-narrator" data-ab-id="' + esc(existing.id) + '" data-ab-key="use-existing">Continue with ' + esc(existing.name) + '</button>' +
+        '<button type="button" class="audiobook-button" data-ab-action="download-all" data-ab-key="gen-new">Generate ' + esc(info.name) + '</button>' +
+        '</div></section>';
+    }
 
     if (otherJob) {
       var otherBook = bookById(otherJob.bookId);
@@ -939,6 +1067,7 @@
       }
     }
 
+    html += sectionNarrators(stats, info);
     html += sectionQuality(plan, quality);
     html += sectionChapters(stats, plan, job, info, quality);
     html += sectionSavedBooks(stats, dialogBookId);
@@ -1004,6 +1133,41 @@
     if (action === 'retry') { retryJob(); return; }
     if (action === 'delete-chapter') {
       await deleteChapterAudio(dialogBookId, Number(id));
+      scheduleStatsRefresh();
+      return;
+    }
+    if (action === 'play-narrator') {
+      var parts = String(id || '').split('|');
+      var targetVoice = parts[0] || '';
+      var targetKbps = Number(parts[1]) || 64;
+      var targetSpeed = Number(parts[2]) || 1;
+      var targetBookId = dialogBookId;
+      applyNarratorSelection(targetVoice, targetKbps, targetSpeed);
+      closeStorage();
+      if (targetBookId && typeof playFromCharacter === 'function') {
+        var pos = value.player === targetBookId && Number.isFinite(value.playerCharacter) ? value.playerCharacter : 0;
+        playFromCharacter(targetBookId, pos);
+      }
+      return;
+    }
+    if (action === 'resume-narrator') {
+      var rParts = String(id || '').split('|');
+      var rVoice = rParts[0] || '';
+      var rKbps = Number(rParts[1]) || 64;
+      var rSpeed = Number(rParts[2]) || 1;
+      applyNarratorSelection(rVoice, rKbps, rSpeed);
+      await start({ bookId: dialogBookId, voice: rVoice, quality: rKbps, speed: rSpeed, resume: true });
+      scheduleStatsRefresh();
+      return;
+    }
+    if (action === 'delete-narrator') {
+      var dParts = String(id || '').split('|');
+      var dName = voiceNameFor(dParts[0]);
+      var okNarrator = true;
+      try { okNarrator = typeof window.confirm === 'function' ? window.confirm('Delete downloaded ' + dName + ' recording for this book? Other narrators and your book stay.') : true; } catch (ignore) { okNarrator = true; }
+      if (!okNarrator) return;
+      await deleteNarratorAudio(dialogBookId, id);
+      announce('Deleted ' + dName + ' recording. Your book and other narrators are safe.');
       scheduleStatsRefresh();
       return;
     }
@@ -1086,9 +1250,72 @@
   else observeReader();
   setTimeout(maybeResume, 1500);
 
+  var switchDialog = null;
+  function showNarratorSwitchDialog(book, existing, newVoice) {
+    if (switchDialog && switchDialog.open) switchDialog.close();
+    if (!switchDialog) {
+      switchDialog = document.createElement('dialog');
+      switchDialog.className = 'audiobook-dialog audiobook-switch-dialog';
+      switchDialog.setAttribute('aria-labelledby', 'ab-switch-title');
+      document.body.appendChild(switchDialog);
+    }
+    var newName = voiceNameFor(newVoice);
+    var newAccent = voiceAccentFor(newVoice);
+    var plan = buildPlan(book);
+    var quality = window.EchoAudioCodec ? window.EchoAudioCodec.getQuality() : 64;
+    var est = window.EchoAudioCodec && plan ? window.EchoAudioCodec.estimateBytes(plan.durationSeconds, quality) : 0;
+    switchDialog.innerHTML = '<div class="audiobook-sheet audiobook-switch-sheet">' +
+      '<header class="audiobook-head"><div><span class="eyebrow">NARRATOR RECORDING</span><h2 id="ab-switch-title">Downloaded audio uses ' + esc(existing.name) + '</h2></div>' +
+      '<button type="button" class="audiobook-close" data-sw-choice="cancel" aria-label="Cancel">' + icon('close', 18) + '</button></header>' +
+      '<div class="audiobook-scroll">' +
+      '<p class="audiobook-switch-copy"><strong>' + esc(book.title) + '</strong> already has a downloaded recording using <strong>' + esc(existing.name + ' (' + existing.accent + ')') + '</strong> (' + esc(existing.ready + ' of ' + existing.total + ' passages · ' + formatKbps(existing.kbps) + ' · ' + formatBytes(existing.bytes)) + ').</p>' +
+      '<p class="audiobook-note">Your ' + esc(existing.name) + ' recording will be kept safely. Generating ' + esc(newName + ' (' + newAccent + ')') + ' uses ~' + esc(formatBytes(est)) + ' additional storage.</p>' +
+      '<div class="audiobook-switch-actions">' +
+      '<button type="button" class="audiobook-button is-primary" data-sw-choice="use-existing">Continue listening to ' + esc(existing.name) + '</button>' +
+      '<button type="button" class="audiobook-button" data-sw-choice="generate-new">Generate narration using ' + esc(newName) + '</button>' +
+      '<button type="button" class="audiobook-button" data-sw-choice="cancel">Cancel and return to ' + esc(existing.name) + '</button>' +
+      '</div></div></div>';
+    switchDialog.onclick = function (event) {
+      if (event.target === switchDialog) {
+        applyNarratorSelection(existing.voice, existing.kbps, existing.speed);
+        switchDialog.close();
+        return;
+      }
+      var btn = event.target.closest && event.target.closest('[data-sw-choice]');
+      if (!btn) return;
+      var choice = btn.dataset.swChoice;
+      switchDialog.close();
+      if (choice === 'use-existing' || choice === 'cancel') {
+        applyNarratorSelection(existing.voice, existing.kbps, existing.speed);
+        if (choice === 'use-existing' && typeof playFromCharacter === 'function') {
+          var v = app();
+          var pos = v && v.player === book.id && Number.isFinite(v.playerCharacter) ? v.playerCharacter : 0;
+          playFromCharacter(book.id, pos);
+        }
+      } else if (choice === 'generate-new') {
+        start({ bookId: book.id, voice: newVoice, chapters: null });
+      }
+    };
+    switchDialog.showModal();
+  }
+
+  async function checkNarratorSwitch(bookId, fromVoice, toVoice) {
+    syncOwner();
+    if (!bookId || !toVoice || fromVoice === toVoice || !/^kokoro:/.test(toVoice)) return false;
+    var book = bookById(bookId);
+    if (!book) return false;
+    var stats = await collectStats(bookId);
+    if (!stats || stats.readyChunks > 0) return false;
+    var existing = (stats.otherNarratorVersions || []).find(function (v) { return v.voice === fromVoice && v.bytes > 0; }) || (stats.otherNarratorVersions || [])[0];
+    if (!existing) return false;
+    showNarratorSwitchDialog(book, existing, toVoice);
+    return true;
+  }
+
   window.echoAudiobook = {
     openStorage: openStorage,
     closeStorage: closeStorage,
+    checkNarratorSwitch: checkNarratorSwitch,
     start: start,
     pause: pauseJob,
     resume: resumeJob,
@@ -1098,6 +1325,7 @@
     deleteChapterAudio: deleteChapterAudio,
     buildPlan: buildPlan,
     collectStats: collectStats,
+    deleteNarratorAudio: deleteNarratorAudio,
     formatBytes: formatBytes,
     formatDuration: formatDuration,
     chapterPercent: chapterPercent,

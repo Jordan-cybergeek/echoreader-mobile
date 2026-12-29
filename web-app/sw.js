@@ -8,7 +8,7 @@
 'use strict';
 
 var SHELL_PREFIX = 'echoreader-shell-';
-var SHELL_CACHE = SHELL_PREFIX + 'v1';
+var SHELL_CACHE = SHELL_PREFIX + 'v2';
 
 var SHELL_ASSETS = [
   './',
@@ -24,20 +24,20 @@ var SHELL_ASSETS = [
   './reader-notifications.css?v=reader-phone-8',
   './reader-motion.css?v=home-shelf-carousel-1',
   './reader-settings.css?v=reader-phone-8',
-  './reader-voice-picker.css?v=voice-picker-9',
-  './reader-audiobook.css?v=audiobook-2',
+  './reader-voice-picker.css?v=voice-picker-11',
+  './reader-audiobook.css?v=audiobook-3',
   './reader-responsive.css?v=home-shelf-carousel-1',
   './ui-icons.js?v=spectrum-7',
   './ui-sounds.js?v=mobile-ux-3',
   './reader-epub.js?v=1',
   './reader-covers.js?v=2',
-  './app.js?v=integrated-1',
+  './app.js?v=integrated-2',
   './reader-motion.js?v=shelf-8',
   './ai.js?v=v2-merge-1',
   './reader-audio-codec.js?v=audiobook-1',
-  './reader-kokoro.js?v=kokoro-audiobook-3',
-  './reader-audiobook.js?v=audiobook-2',
-  './reader-voice-picker.js?v=voice-picker-10',
+  './reader-kokoro.js?v=kokoro-audiobook-4',
+  './reader-audiobook.js?v=audiobook-3',
+  './reader-voice-picker.js?v=voice-picker-11',
   './memberships.js?v=v2-3',
   './reader-samples.js?v=reader-phone-8',
   './library-actions.js?v=covers-14',

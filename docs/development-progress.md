@@ -1,15 +1,50 @@
 # EchoReader — Development Progress & Handover
 
-Last updated: 2026-12-29
+Last updated: 2026-12-29 (Session 2 — Playback, Narrator-Specific Storage & Voice Picker Refinement)
 
 ## 1. Git & Integration Status (No Push / No Deploy)
 
 - **Backup branch (pre-integration):** `backup/main-before-integration` → `e41e462`
 - **Local checkpoint branch:** `checkpoint/local-audiobook-work` → `6b9e6f1`
-- **Integration branch (active):** `integration/audiobook-plus-v2` (branched from `origin/main` at `8b7684c`, merged `checkpoint/local-audiobook-work` cleanly at `28e859b`, plus Task 2–6 follow-up fixes)
-- **Remote fetch note:** `git fetch origin` failed with `SSL certificate problem: unable to get local issuer certificate` (we did not disable SSL verification). Integration used the already-present `origin/main` (`8b7684c`), containing both Version 2 commits (`8f07069` and `8b7684c`).
-- **Conflict resolution:** Cleanly resolved the only two overlapping files — `web-app/app.js` (kept both `mountMembershipPage()` and `mountHomeShelfCarousel()`) and `web-app/index.html` (kept Version 2 manifest/icons/`theme.css?v=v2-merge-1`/`ai.js?v=v2-merge-1`/`memberships.js?v=v2-3` **and** all audiobook/codec/voice-picker assets).
+- **Integration branch (active):** `integration/audiobook-plus-v2` (branched from `origin/main` `8b7684c`, merged `6b9e6f1` at `28e859b`, followed by `1d96de1` and this session's local checkpoint).
 - No files under `api/`, `android-live/`, or payment/membership code were modified. No push or Hostinger deploy was performed.
+
+## 2. Completed in This Session (Verified)
+
+### A. Downloaded Audiobook Playback (`web-app/reader-kokoro.js`, `web-app/app.js`)
+- **Root causes identified & fixed:**
+  1. **Origin/port isolation:** VS Code Live Preview/Live Server (`127.0.0.1:5500` / `localhost`), `npm run dev:reader` (`127.0.0.1:5179`), and `npm run dev:app` (`127.0.0.1:5180`) each have separate Cache Storage and `localStorage` origins. `preview.html` also uses `ownerId() === 'guest'` (`echoreader-kokoro-audio-v4-guest`), while signed-in accounts use `echoreader-kokoro-audio-v4-user-<id>`.
+  2. **Partial-download / offline buffering stall (`flushReady`):** Previously, `flushReady` held back cached passage `0` waiting for `probe = 3` passages, triggering a 92 MB model load even when passages `0..1` were cached. Cached clips now carry `fromCache: true` and schedule/play immediately without waiting for uncached passages.
+  3. **Model-download prompt blocking cached playback (`allow(bookId)`):** Playback of cached books previously popped `window.confirm()` on reload before checking Cache Storage. Added `cachedBooksSet` (`echoreader-kokoro-cached-books-<owner>`) + `allow(bookId)` so cached playback starts immediately; `allow()` is only checked in `generate()` if playback reaches an uncached passage.
+  4. **Mid-passage resume & playback speed reuse:** `verifiedClip` now reads `X-Echo-Speed`. `findCachedClip` falls back to `1×` cached recordings (adjusting `AudioBufferSourceNode.playbackRate` in `schedule()` without regenerating) and slices enclosing cached chunks when resuming mid-passage from `playerPosition`.
+- **Verified in real Chrome (`preview.html`):** Partial cached book (2 of 5 passages at `1×`) played immediately from mid-passage offset `5` at `1.25×` speed (`playbackActive: true`, `char: 8`) without prompting for model download until reaching uncached passage `2`.
+
+### B. Narrator-Specific Downloads & Storage Info (`web-app/reader-audiobook.js`, `web-app/reader-audiobook.css`)
+- **Narrator-specific tracking (`collectNarratorVersions`):** Groups saved book recordings by `(voice, kbps, speed)` with narrator name, accent (`US English` / `UK English`), quality, actual bytes, verified passage count, and completion status.
+- **Preservation & reuse on voice switch:** Switching narrators never deletes or overwrites another narrator's recording. Added `checkNarratorSwitch` + `showNarratorSwitchDialog` in `reader-audiobook.js` (invoked from `reader-voice-picker.js` on `Apply voice`) offering:
+  1. **Continue listening to [existing narrator]** (switches back and plays immediately)
+  2. **Generate narration using [new narrator]** (keeps existing recording, shows additional storage estimate)
+  3. **Cancel and return to [existing narrator]**
+- **Per-narrator management in Storage Panel:** Displays **Downloaded narrators for this book** with individual **Play**, **Resume**, and **Delete** buttons, plus active narrator/accent/quality, actual consumed vs estimated remaining storage, and passage counts.
+
+### C. Voice Selection UI Refinement (`web-app/reader-voice-picker.js`, `web-app/reader-voice-picker.css`)
+- Removed all coloured circular letter avatars (`.voice-row-avatar`, `.voice-current-avatar`) and the `.voice-current-badge` pill.
+- Replaced rounded per-voice cards with a compact, typography-focused list using subtle hairline separators (`border-bottom`), left accent bar + check icon for selection, right-aligned accent/language labels, voice description + recommended reading material, consistent **Introduction** / **Same sentence** controls, and `.btn.primary`-matched **Apply voice** button.
+- Verified in real Chrome desktop (`1280×800`) and mobile (`390×844`): `avatars: 0`, zero horizontal overflow, first-click playback for both preview modes.
+
+## 3. Deferred to Next Session (Per User Request)
+
+- **Task 7 (SSL certificate trust issue)** — Windows root CA / local SSL error blocking `git fetch origin`, `pip install lameenc`, and HuggingFace downloads.
+- **Task 9 (WebGPU acceleration benchmarks)** — `wasm q8` vs `webgpu fp32/fp16` (blocked until SSL / HuggingFace access is resolved).
+- **Task 11 (Remaining integration items)** — Copy/expose `manifest.json` for `web-app/`, add Version 2 API routes (`billing.php`, `subscriptions.php`, `admin_memberships.php`) to `scripts/reader-dev-router`, and test against staging DB.
+- **Task 12 & 13 (Multilingual & expressive narration)** — Research complete; implementation deferred.
+
+## 4. Verification Results (Current Checkpoint)
+
+- **All 18/18 Node test suites passed** (`TOTAL FAILED: 0`), including updated assertions in `scripts/test-audiobook.mjs` and `scripts/test-sw.mjs`.
+- **`npm run build` (`tsc --noEmit && vite build`) succeeded** (`dist/index.html`, `dist/assets/index-C3GwwvtC.css`, `dist/assets/index-CQBW_d-k.js`).
+- **Chrome Browser QA (`scripts/qa-browser.mjs`):** Passed on desktop (`1280×800`) and mobile (`390×844`) with updated screenshots inspected.
+
 
 ## 2. Status Summary by Task
 

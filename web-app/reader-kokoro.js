@@ -18,8 +18,27 @@
   };
 
   let approved = false, hint = '';
-  function allow() {
+  const cachedBooksByOwner = new Map();
+  function cachedBooksSet(owner = ownerId()) {
+    if (cachedBooksByOwner.has(owner)) return cachedBooksByOwner.get(owner);
+    const set = new Set();
+    try {
+      const saved = JSON.parse(localStorage.getItem('echoreader-kokoro-cached-books-' + owner) || '[]');
+      if (Array.isArray(saved)) saved.forEach(id => set.add(String(id)));
+    } catch {}
+    cachedBooksByOwner.set(owner, set);
+    return set;
+  }
+  function markBookCached(bookId, owner = ownerId()) {
+    if (bookId == null) return;
+    const set = cachedBooksSet(owner);
+    if (set.has(String(bookId))) return;
+    set.add(String(bookId));
+    try { localStorage.setItem('echoreader-kokoro-cached-books-' + owner, JSON.stringify([...set])); } catch {}
+  }
+  function allow(bookId) {
     if (!selected() || approved) return true;
+    if (bookId != null && cachedBooksSet().has(String(bookId))) return true;
     approved = window.confirm('Try experimental Kokoro English narration on this device? The first play downloads a 92 MB model plus voice and runtime files. Use Wi-Fi if possible. Your book text stays on the device for narration. You can switch back to a device voice at any time.');
     return approved;
   }
@@ -266,7 +285,10 @@
          header.getUint8(5)!==kbps || header.getUint32(8,true)!==kbps*250 ||
          !count || 16+Math.ceil(count/2)!==buffer.byteLength)return null;
       const decoded=window.EchoAudioCodec.decode(buffer);
-      return decoded?.samples?.length===count?decoded:null;
+      if(!decoded || decoded.samples?.length!==count)return null;
+      decoded.speed=Number(stored.headers.get('X-Echo-Speed'))||1;
+      decoded.kbps=kbps;
+      return decoded;
     }catch{return null;}
   }
   async function openAudio(owner){
@@ -291,6 +313,7 @@
     if(Number.isFinite(info.chapterIndex))headers['X-Echo-Chapter']=String(info.chapterIndex);
     if(Number.isFinite(info.chunkIndex))headers['X-Echo-Chunk']=String(info.chunkIndex);
     await cache.put(key,new Response(encoded.buffer,{headers}));
+    if(info.bookId!=null)markBookCached(info.bookId);
     return encoded;
   }
   async function clearAudioCache(){
@@ -299,6 +322,8 @@
     if(typeof window.dispatchEvent==='function' && typeof window.CustomEvent==='function')window.dispatchEvent(new window.CustomEvent('echo:audiobook-cleared'));
     recent.clear();
     bytes=0;
+    cachedBooksByOwner.delete(owner);
+    try{localStorage.removeItem('echoreader-kokoro-cached-books-'+owner);}catch{}
     try{
       if(!window.caches?.delete)throw Error();
       await window.caches.delete(cacheName(owner));
@@ -405,6 +430,7 @@
   }
   async function generate(index,override,run) {
     if(run && !live(run))throw Error('Cancelled');
+    if(run && !approved && !allow())throw Error('Kokoro model download was cancelled');
     clearTimeout(idle);
     if (pending) {
       const previous = pending;
@@ -588,7 +614,7 @@
         if(busyText)message('');
         beginNarrationChunk(index,'cloud');
       }
-      const fraction=Math.max(0,Math.min(1,(context.currentTime-at)/node.buffer.duration));
+      const fraction=Math.max(0,Math.min(1,(context.currentTime-at)/Math.max(0.01,item.duration||node.buffer.duration)));
       publishNarrationPosition(offset+Math.floor(chunk.length*fraction),'cloud-audio');
     },180);
   }
@@ -622,13 +648,18 @@
     buffer.copyToChannel(safeSamples,0);
     const node=context.createBufferSource();
     node.buffer=buffer;
+    const targetSpeed=Number(state.speed)||1;
+    const clipSpeed=Number(data.speed)||targetSpeed;
+    const playbackRate=clipSpeed>0 && Math.abs(clipSpeed-targetSpeed)>0.01 ? Math.max(0.5,Math.min(2,targetSpeed/clipSpeed)) : 1;
+    if(playbackRate!==1 && node.playbackRate)node.playbackRate.value=playbackRate;
     node.connect(context.destination);
     // Only add silence missing from the model's own pauses.
-    const gap=index ? Math.max(0,breath(voiceQueue[index-1])/(Number(state.speed)||1)-run.tail-edgeSilence(data,false)) : 0;
+    const gap=index ? Math.max(0,breath(voiceQueue[index-1])/targetSpeed-run.tail-edgeSilence(data,false)/playbackRate) : 0;
     const at=Math.max(context.currentTime,run.end+gap);
-    run.tail=edgeSilence(data,true);
-    const item={index,node,at};
-    run.end=at+buffer.duration;
+    run.tail=edgeSilence(data,true)/playbackRate;
+    const duration=buffer.duration/playbackRate;
+    const item={index,node,at,duration};
+    run.end=at+duration;
     node.onended=()=>{
       if(run!==session || run.gen!==playbackGeneration || queue[0]!==item)return;
       clearInterval(tick);
@@ -688,6 +719,42 @@
   function memoryKey(run,index){
     return JSON.stringify([run.owner,state.player,state.voice,state.speed,run.quality,voiceQueue[index]]);
   }
+  async function findCachedClip(cache,run,index,meta,exactKey){
+    let clip=await verifiedClip(cache,exactKey);
+    if(clip)return clip;
+    // Reuse a 1x downloaded recording at any playback speed via playbackRate.
+    if(Number(meta.speed)!==1){
+      const baseKey=audioKey(meta.bookId,meta.voice,1,voiceQueue[index],voiceStarts[index],run.quality);
+      clip=await verifiedClip(cache,baseKey);
+      if(clip)return clip;
+    }
+    // When resuming mid-passage (e.g. from saved timestamp), slice the enclosing cached chunk.
+    if(index===0 && Array.isArray(state.books)){
+      const book=state.books.find(b=>b && b.id===meta.bookId);
+      const layout=book && layouts.get(book);
+      if(layout){
+        let pos=0;
+        for(let j=0;j<layout.chunks.length;j++){
+          const full=layout.chunks[j];
+          if(pos<=voiceStarts[0] && pos+full.length>voiceStarts[0] && voiceStarts[0]>pos){
+            const speeds=Number(meta.speed)!==1?[meta.speed,1]:[1];
+            for(const spd of speeds){
+              const fullKey=audioKey(meta.bookId,meta.voice,spd,full,pos,run.quality);
+              const fullClip=await verifiedClip(cache,fullKey);
+              if(fullClip){
+                const ratio=Math.max(0,Math.min(0.95,(voiceStarts[0]-pos)/Math.max(1,full.length)));
+                const cut=Math.floor(fullClip.samples.length*ratio);
+                return {...fullClip,samples:fullClip.samples.subarray(cut)};
+              }
+            }
+            break;
+          }
+          pos+=full.length;
+        }
+      }
+    }
+    return null;
+  }
   function prefetch(run){
     if(!run.cache)return;
     const end=Math.min(voiceQueue.length,run.index+5);
@@ -700,7 +767,11 @@
       run.cache.then(async cache=>{
         if(!live(run))return;
         slot.cache=cache;
-        if(cache)slot.clip=await verifiedClip(cache,key);
+        if(cache){
+          const clip=await findCachedClip(cache,run,i,meta,key);
+          if(clip){clip.fromCache=true;markBookCached(meta.bookId,run.owner);}
+          slot.clip=clip;
+        }
         if(!live(run))return;
         slot.loading=false;
         fill(run);
@@ -728,7 +799,7 @@
     // uncached sentence. Look past it without holding a fully saved book.
     if(!queue.length && !run.error && run.cache && !run.next && !run.slow){
       const first=run.ready.get(0);
-      if(run.warmAt==null || first.samples.length<first.rate*3){
+      if(!first.fromCache && (run.warmAt==null || first.samples.length<first.rate*3)){
         const probe=Math.min(3,voiceQueue.length);
         let ready=0;
         while(ready<probe && run.ready.has(ready))ready++;
@@ -864,6 +935,7 @@
   }
   window.echoKokoro={prepareAll,chunksFrom,selected,waiting,syncStatus,allow,begin,stop,resume,preview:previewVoice,stopPreview,synthesize,
     approve:()=>{approved=true;},
+    markBookCached,
     isReady:()=>Boolean(worker),
     keyFor:audioKey,ownerId,cacheName,verifiedClip,clearAudioCache,
     busy:()=>Boolean(pending || session?.busy || (session && session.index<voiceQueue.length && queue.length<3)),

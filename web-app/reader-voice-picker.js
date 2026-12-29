@@ -157,12 +157,12 @@
       lang = device.slice(1).join(' · ') || '';
       tag = 'Device voice';
     }
-    var traits = '', uses = '', description = '';
+    var traits = '', uses = '', description = '', intro = '';
     if (kind === 'kokoro') {
       var profile = KOKORO_PROFILES[value.replace(/^kokoro:/, '')];
-      if (profile) { traits = profile.traits; uses = profile.uses; description = profile.intro || ''; }
+      if (profile) { traits = profile.traits; uses = profile.uses; description = profile.intro || ''; intro = profile.traits || ''; }
     }
-    return { value: value, name: name, lang: lang, tag: tag, group: group, kind: kind, preview: preview, traits: traits, uses: uses, description: description };
+    return { value: value, name: name, lang: lang, tag: tag, group: group, kind: kind, preview: preview, traits: traits, uses: uses, description: description, intro: intro };
   }
 
   function collect(select) {
@@ -180,31 +180,24 @@
     return items;
   }
 
-  function avatarHtml(item, index, className) {
-    var short = item.name.replace(/^(Microsoft|Google|Apple|Samsung|Android)\s+/i, '');
-    var initial = (short.charAt(0) || 'A').toUpperCase();
-    return '<span class="' + (className || 'voice-row-avatar') + '" data-tone="' + (index % 4) + '" aria-hidden="true">' + escHtml(initial) + '</span>';
-  }
-
-  function rowHtml(item, index) {
+  function rowHtml(item) {
     var applied = item.value === pending;
     var playLabel = previewMode === 'common' ? 'Preview ' + item.name + ' with the same sentence' : 'Preview ' + item.name;
     var play = item.preview
       ? '<button type="button" class="voice-row-play" data-voice-play="' + escHtml(item.value) + '" data-voice-name="' + escHtml(item.name) + '" aria-label="' + escHtml(playLabel) + '">' +
-        '<span class="voice-row-play-icon" aria-hidden="true">' + icon('play', 15) + '</span>' +
+        '<span class="voice-row-play-icon" aria-hidden="true">' + icon('play', 14) + '</span>' +
         '<span class="voice-row-play-spinner" aria-hidden="true"></span>' +
         '<span class="voice-row-play-state" aria-hidden="true"></span></button>'
       : '';
     var meta = item.kind === 'kokoro' && item.traits
-      ? '<strong>' + escHtml(item.name) + ' <span class="voice-row-lang">· ' + escHtml(item.lang || 'English') + '</span></strong>' +
-        '<small>' + escHtml(item.traits) + '</small>' +
+      ? '<div class="voice-row-title"><strong>' + escHtml(item.name) + '</strong><span class="voice-row-lang">' + escHtml(item.lang || 'English') + '</span></div>' +
+        '<small>' + escHtml(item.intro || item.traits) + '</small>' +
         '<small class="voice-row-use">' + escHtml(item.uses) + '</small>'
-      : '<strong>' + escHtml(item.name) + '</strong><small>' + escHtml(item.lang || '') + '</small>';
+      : '<div class="voice-row-title"><strong>' + escHtml(item.name) + '</strong>' + (item.lang ? '<span class="voice-row-lang">' + escHtml(item.lang) + '</span>' : '') + '</div>';
     return '<div class="voice-row' + (applied ? ' is-selected' : '') + '" data-voice-row="' + escHtml(item.value) + '">' +
       '<button type="button" class="voice-row-select" data-voice-select="' + escHtml(item.value) + '" aria-pressed="' + (applied ? 'true' : 'false') + '">' +
-      avatarHtml(item, index) +
-      '<span class="voice-row-meta">' + meta + '</span>' +
-      '<span class="voice-row-picked" aria-hidden="true">' + (applied ? icon('check', 14) : '') + '</span></button>' + play + '</div>';
+      '<span class="voice-row-picked" aria-hidden="true">' + (applied ? icon('check', 14) : '') + '</span>' +
+      '<span class="voice-row-meta">' + meta + '</span></button>' + play + '</div>';
   }
 
   function ensureDialog() {
@@ -291,13 +284,13 @@
     var needle = String(search ? search.value : '').trim().toLowerCase();
     var items = collect(select);
     renderFilters(items);
-    var html = '', group = null, shown = 0, index = 0;
+    var html = '', group = null, shown = 0;
     items.forEach(function (item) {
       if (filterType !== 'all' && item.kind !== filterType) return;
       if (needle && (item.name + ' ' + item.lang + ' ' + item.tag + ' ' + item.group).toLowerCase().indexOf(needle) === -1) return;
       var heading = item.kind === 'kokoro' ? 'Kokoro AI · On device' : item.kind === 'google' ? 'Google narration' : 'Device voices';
       if (heading !== group) { group = heading; html += '<h3 class="voice-group-title">' + escHtml(heading) + '</h3>'; }
-      html += rowHtml(item, index++);
+      html += rowHtml(item);
       shown++;
     });
     list.innerHTML = shown ? html : '<div class="voice-picker-empty">No voice matches your search.</div>';
@@ -315,10 +308,9 @@
     var info = describe(option, '');
     var detail = info.kind === 'kokoro' ? info.lang + ' · Kokoro AI' : [info.lang, info.tag].filter(Boolean).join(' · ');
     var note = info.description ? '<small class="voice-current-desc">' + escHtml(info.description) + '</small>' : '';
-    holder.innerHTML = avatarHtml(info, 0, 'voice-current-avatar') +
-      '<div class="voice-current-meta"><small>Current narrator</small><strong data-voice-current-name>' + escHtml(info.name) + '</strong>' +
-      '<span>' + escHtml(detail) + '</span>' + note + '</div>' +
-      '<span class="voice-current-badge">In use</span>';
+    holder.innerHTML = '<div class="voice-current-meta"><small>Current narrator</small>' +
+      '<div class="voice-current-top"><strong data-voice-current-name>' + escHtml(info.name) + '</strong>' +
+      '<span>' + escHtml(detail) + '</span></div>' + note + '</div>';
   }
 
   function refreshSelection() {
@@ -424,9 +416,15 @@
   function applyVoice() {
     var select = nativeSelect();
     if (!select) return;
+    var previous = select.value;
     if (pending !== null && select.value !== pending && !choose(pending)) return;
-    pending = select.value;
+    var chosen = select.value;
+    pending = chosen;
     close();
+    if (previous !== chosen && window.echoAudiobook && typeof window.echoAudiobook.checkNarratorSwitch === 'function') {
+      var bookId = (typeof activeBook !== 'undefined' && activeBook && activeBook.id) || (typeof state === 'object' && state && state.player) || '';
+      if (bookId) window.echoAudiobook.checkNarratorSwitch(bookId, previous, chosen).catch(function () {});
+    }
   }
 
   function setStatus(text, isError) {
