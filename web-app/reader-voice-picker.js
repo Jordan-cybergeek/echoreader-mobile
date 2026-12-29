@@ -11,6 +11,8 @@
   var previewMode = 'intro';
   var previewingValue = '';
   var previewAudio = null;
+  var previewAudioCtx = null;
+  var previewBufferSource = null;
   var previewToken = 0;
   var COMMON_SENTENCE = 'A quiet mind makes room for new ideas. This is EchoReader.';
   var KOKORO_SAMPLES = {
@@ -383,6 +385,10 @@
       } catch (error) {}
       previewAudio = null;
     }
+    if (previewBufferSource) {
+      try { previewBufferSource.onended = null; previewBufferSource.stop(); previewBufferSource.disconnect(); } catch (error) {}
+      previewBufferSource = null;
+    }
     if (window.speechSynthesis && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
       window.speechSynthesis.cancel();
     }
@@ -530,26 +536,75 @@
     synth.speak(utterance);
   }
 
-  function audioPreview(value, source, missingHint, onMissing) {
+  function describeMediaError(audio, err) {
+    if (err && err.name === 'NotAllowedError') return 'Browser blocked audio playback. Click play again.';
+    if (err && err.name === 'AbortError') return '';
+    var code = audio && audio.error ? audio.error.code : 0;
+    if (code === 2) return 'Network error loading this sample.';
+    if (code === 3) return 'This browser could not decode this sample.';
+    if (code === 4 || (err && err.name === 'NotSupportedError')) return 'Audio format not supported in this browser.';
+    return '';
+  }
+
+  function webAudioPreview(value, source, current, onDone, onError, playingText) {
+    var AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx || typeof fetch !== 'function') { onError('unavailable'); return; }
+    fetch(source, { cache: 'default' }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.arrayBuffer();
+    }).then(function (buf) {
+      if (!current()) return null;
+      previewAudioCtx = previewAudioCtx || new AudioCtx();
+      return previewAudioCtx.resume().catch(function () {}).then(function () {
+        return previewAudioCtx.decodeAudioData(buf);
+      });
+    }).then(function (decoded) {
+      if (!decoded || !current()) return;
+      var srcNode = previewAudioCtx.createBufferSource();
+      srcNode.buffer = decoded;
+      srcNode.connect(previewAudioCtx.destination);
+      previewBufferSource = srcNode;
+      srcNode.onended = function () {
+        if (!current()) return;
+        previewBufferSource = null;
+        onDone();
+      };
+      srcNode.start(0);
+      markRow(value, 'playing');
+      setStatus(playingText || 'Playing a short sample…');
+    }).catch(function (err) {
+      if (!current()) return;
+      onError(err && err.message || String(err || 'decode failed'));
+    });
+  }
+
+  function audioPreview(value, source, missingHint, onMissing, playingText) {
     var token = previewToken;
     function current() { return dialog && dialog.open && token === previewToken && previewingValue === value; }
     var audio = new Audio(source);
     audio.preload = 'auto';
     previewAudio = audio;
     var failed = false;
-    function fail() {
+    function fail(err) {
       if (failed || !current()) return;
+      // Ignore transient AbortError when user switches/pauses quickly.
+      if (err && err.name === 'AbortError') return;
       failed = true;
+      var detail = describeMediaError(audio, err);
+      var code = audio && audio.error ? audio.error.code : 0;
       previewAudio = null;
       try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (error) {}
-      if (typeof onMissing === 'function') { onMissing(); return; }
+      if (typeof console !== 'undefined' && console.warn) {
+        console.warn('Voice preview failed', source, code, err && err.name || '', err && err.message || '');
+      }
+      if (typeof onMissing === 'function') { onMissing(detail, code, err); return; }
       markRow(value, 'error');
-      setStatus(missingHint || 'Could not play this sample. Please try again.', true);
+      setStatus(detail || missingHint || 'Could not play this sample. Please try again.', true);
     }
     audio.addEventListener('playing', function () {
       if (!current()) return;
       markRow(value, 'playing');
-      setStatus(previewMode === 'common' ? 'Playing comparison sentence…' : 'Playing a short sample…');
+      setStatus(playingText || (previewMode === 'common' ? 'Playing comparison sentence…' : 'Playing a short sample…'));
     });
     audio.addEventListener('ended', function () {
       if (!current()) return;
@@ -558,13 +613,13 @@
       clearRowStates();
       setStatus('');
     });
-    audio.addEventListener('error', fail);
+    audio.addEventListener('error', function () { fail(); });
     markRow(value, 'loading');
     setStatus('Loading sample…');
     try {
       var attempt = audio.play();
       if (attempt && typeof attempt.catch === 'function') attempt.catch(fail);
-    } catch (error) { fail(); }
+    } catch (error) { fail(error); }
   }
 
   function playVoice(value) {
@@ -591,28 +646,57 @@
         setStatus('This voice has no preview sample yet.', true);
         return;
       }
+      var token = previewToken;
+      var isCurrent = function () { return dialog && dialog.open && token === previewToken && previewingValue === value; };
       if (previewMode === 'common') {
         var btn = playButton(value);
         var label = btn && btn.dataset.voiceName ? btn.dataset.voiceName : 'this voice';
-        audioPreview(value, source, '', function () {
-          // If the prerecorded comparison MP3 is missing, only synthesize live when Kokoro is already loaded.
-          if (window.echoKokoro && typeof window.echoKokoro.isReady === 'function' && window.echoKokoro.isReady()) {
-            markRow(value, 'loading');
-            setStatus('Generating comparison sentence with loaded Kokoro model…');
-            window.echoKokoro.preview(value, COMMON_SENTENCE, {
-              onPlay: function () { if (dialog && dialog.open && previewingValue === value) { markRow(value, 'playing'); setStatus('Playing comparison sentence…'); } },
-              onEnd: function () { if (dialog && dialog.open && previewingValue === value) { previewingValue = ''; clearRowStates(); setStatus(''); } },
-              onError: function () { if (dialog && dialog.open && previewingValue === value) { markRow(value, 'error'); setStatus('Could not generate the comparison sentence. Please try again.', true); } }
-            });
+        audioPreview(value, source, '', function (detail) {
+          // Try Web Audio fallback before reporting missing/error.
+          webAudioPreview(value, source, isCurrent, function () {
+            previewingValue = ''; clearRowStates(); setStatus('');
+          }, function () {
+            if (window.echoKokoro && typeof window.echoKokoro.isReady === 'function' && window.echoKokoro.isReady()) {
+              markRow(value, 'loading');
+              setStatus('Generating comparison sentence with loaded Kokoro model…');
+              window.echoKokoro.preview(value, COMMON_SENTENCE, {
+                onPlay: function () { if (isCurrent()) { markRow(value, 'playing'); setStatus('Playing comparison sentence…'); } },
+                onEnd: function () { if (isCurrent()) { previewingValue = ''; clearRowStates(); setStatus(''); } },
+                onError: function () { if (isCurrent()) { markRow(value, 'error'); setStatus('Could not generate the comparison sentence. Please try again.', true); } }
+              });
+              return;
+            }
+            previewingValue = '';
+            markRow(value, 'error');
+            setStatus(detail || ('Same-sentence clip for ' + label + ' could not be played. Switch to Introduction to preview without downloading Kokoro.'), true);
+          }, 'Playing comparison sentence…');
+        }, 'Playing comparison sentence…');
+        return;
+      }
+      audioPreview(value, source, 'Could not play this sample. Please try again.', function (detail) {
+        // Fallback 1: Web Audio decode of the intro MP3 (bypasses HTMLAudioElement range/no-store quirks).
+        webAudioPreview(value, source, isCurrent, function () {
+          previewingValue = ''; clearRowStates(); setStatus('');
+        }, function () {
+          // Fallback 2: Play the matching 16-bit PCM WAV sample (works even in VS Code Simple Browser / Electron without MP3 codecs).
+          var wavFallback = KOKORO_COMMON_SAMPLES[value];
+          if (wavFallback) {
+            audioPreview(value, wavFallback, '', function (wavDetail) {
+              webAudioPreview(value, wavFallback, isCurrent, function () {
+                previewingValue = ''; clearRowStates(); setStatus('');
+              }, function () {
+                previewingValue = '';
+                markRow(value, 'error');
+                setStatus(wavDetail || detail || 'Could not play this sample. Please try again.', true);
+              }, 'Playing WAV preview (MP3 unavailable in this browser)…');
+            }, 'Playing WAV preview (MP3 unavailable in this browser)…');
             return;
           }
           previewingValue = '';
           markRow(value, 'error');
-          setStatus('Same-sentence clip for ' + label + ' is not bundled yet. Switch to Introduction to preview without downloading Kokoro.', true);
-        });
-        return;
-      }
-      audioPreview(value, source, 'Could not play this sample. Please try again.');
+          setStatus(detail || 'Could not play this sample. Please try again.', true);
+        }, 'Playing a short sample…');
+      }, 'Playing a short sample…');
       return;
     }
     devicePreview(value);

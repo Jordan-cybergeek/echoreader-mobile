@@ -32,6 +32,17 @@ Last updated: 2026-12-29 (Session 2 — Playback, Narrator-Specific Storage & Vo
 - Replaced rounded per-voice cards with a compact, typography-focused list using subtle hairline separators (`border-bottom`), left accent bar + check icon for selection, right-aligned accent/language labels, voice description + recommended reading material, consistent **Introduction** / **Same sentence** controls, and `.btn.primary`-matched **Apply voice** button.
 - Verified in real Chrome desktop (`1280×800`) and mobile (`390×844`): `avatars: 0`, zero horizontal overflow, first-click playback for both preview modes.
 
+### D. Voice Preview Reliability Follow-up (Post-Screenshot Fix)
+- **User screenshot issue:** `Lily` (`kokoro:bf_lily`) Introduction preview showed `"Could not play this sample. Please try again."` in the user's VS Code preview pane.
+- **Checks run:** All 28 files (14 MP3s + 14 WAVs) verified with valid headers, playback via `new Audio()` (`28/28`), and `AudioContext.decodeAudioData()` (`28/28`).
+- **Fixes applied:**
+  1. Added `Accept-Ranges: bytes` and `206 Partial Content` byte-range support for audio files in [scripts/serve-reader-preview.mjs](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/scripts/serve-reader-preview.mjs).
+  2. Added two-tier automatic fallback in [web-app/reader-voice-picker.js](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/web-app/reader-voice-picker.js): `HTMLAudioElement` → Web Audio (`fetch` + `decodeAudioData`) → matching 16-bit PCM WAV (`KOKORO_COMMON_SAMPLES`) for webviews without MP3 decoders (e.g. Electron / VS Code Simple Browser).
+  3. Replaced silent error swallowing with `describeMediaError()` + `console.warn`, ignoring transient `AbortError` when switching quickly between voices, and cleanly stopping Web Audio buffer sources inside `stopAllPreviews()`.
+  4. Added `box-sizing: border-box`, `margin: auto`, and `max-height: calc(100vh - 24px)` on `.voice-picker-dialog` in [web-app/reader-voice-picker.css](file:///c:/Users/SYLVESTER%20FIRMINO/OneDrive/Desktop/echoreader-mobile/web-app/reader-voice-picker.css) so short viewports never clip the top edge.
+  5. Bumped asset versions to `voice-picker-12` and Service Worker cache to `echoreader-shell-v3`.
+- **Verified in Chrome:** `206 Partial Content` returned (`bytes 0-1023/43200`), rapid switching (`Adam → Alice → Lily → Daniel → Michael`) produced zero errors, simulated `NotSupportedError` on `Lily` MP3 fell back and played (`playing: true`, `error: false`), and `390×560` short viewport stayed centered (`dlgTop: 12`, `closeTop: 29`).
+
 ## 3. Deferred to Next Session (Per User Request)
 
 - **Task 7 (SSL certificate trust issue)** — Windows root CA / local SSL error blocking `git fetch origin`, `pip install lameenc`, and HuggingFace downloads.

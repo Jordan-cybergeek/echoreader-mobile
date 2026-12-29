@@ -232,15 +232,16 @@ assert.equal(createdAudios[0].src, '', 'Previous preview src is cleared');
 assert.equal(createdAudios[1].src, 'voice-samples/kokoro-am_adam.mp3?v=3');
 assert.ok(!playButtons.get('kokoro:af_bella').classList.contains('is-playing'));
 
-// 3. Same-sentence comparison mode: honest error when MP3 missing & model not loaded.
+// 3. Same-sentence comparison mode: honest error when audio fails & model not loaded.
 clickClosest({ '[data-voice-mode]': modeButtons[1] });
 assert.equal(createdAudios[1].paused, true, 'Switching mode stops current preview');
 clickClosest({ '[data-voice-play]': playButtons.get('kokoro:af_bella') });
 const commonAttempt = createdAudios[2];
 assert.equal(commonAttempt.src, 'voice-samples/kokoro-af_bella-common.wav?v=1');
 commonAttempt.emit('error');
-assert.equal(kokoroPreviewCalls.length, 0, 'Missing common MP3 must NOT force a Kokoro download');
-assert.ok(statusEl.textContent.includes('not bundled yet'), 'Clear honest status message shown');
+await new Promise(r => setImmediate(r));
+assert.equal(kokoroPreviewCalls.length, 0, 'Missing common audio must NOT force a Kokoro download');
+assert.ok(statusEl.textContent.includes('could not be played'), 'Clear honest status message shown');
 assert.ok(statusEl.classList.contains('is-error'));
 assert.ok(playButtons.get('kokoro:af_bella').classList.contains('is-error'));
 
@@ -248,6 +249,7 @@ assert.ok(playButtons.get('kokoro:af_bella').classList.contains('is-error'));
 kokoroReady = true;
 clickClosest({ '[data-voice-play]': playButtons.get('kokoro:af_heart') });
 createdAudios[3].emit('error');
+await new Promise(r => setImmediate(r));
 assert.equal(kokoroPreviewCalls.length, 1);
 assert.equal(kokoroPreviewCalls[0].voice, 'kokoro:af_heart');
 assert.equal(kokoroPreviewCalls[0].text, 'A quiet mind makes room for new ideas. This is EchoReader.');

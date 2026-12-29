@@ -1,8 +1,9 @@
 /* Voice settings sheet, in the EchoReader reader palette. Reuses reader variables and button shapes. */
 .voice-picker-dialog {
+  box-sizing: border-box;
   width: min(420px, calc(100vw - 22px)); max-width: none;
-  height: min(640px, calc(100dvh - 28px)); max-height: none;
-  padding: 0; border: 1px solid var(--line, #252e3d); border-radius: 20px;
+  height: min(640px, calc(100dvh - 28px)); max-height: calc(100vh - 24px);
+  margin: auto; padding: 0; border: 1px solid var(--line, #252e3d); border-radius: 20px;
   background: var(--surface, #0b0b10); color: var(--text, #f2faff);
   box-shadow: 0 18px 50px #00000080; overflow: hidden;
 }

@@ -75,6 +75,26 @@ export function createReaderPreviewServer({ root = READER_ROOT } = {}) {
         res.writeHead(404).end('Not found.');
         return;
       }
+      const isMedia = contentType.startsWith('audio/');
+      if (isMedia) res.setHeader('Accept-Ranges', 'bytes');
+      const range = isMedia && req.headers.range;
+      if (range) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(String(range));
+        if (match) {
+          const start = match[1] ? Number(match[1]) : 0;
+          const end = match[2] ? Math.min(info.size - 1, Number(match[2])) : info.size - 1;
+          if (Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start <= end && start < info.size) {
+            const data = await readFile(canonicalFile);
+            res.writeHead(206, {
+              'Content-Type': contentType,
+              'Content-Range': `bytes ${start}-${end}/${info.size}`,
+              'Content-Length': end - start + 1,
+            });
+            res.end(req.method === 'HEAD' ? undefined : data.subarray(start, end + 1));
+            return;
+          }
+        }
+      }
       res.writeHead(200, { 'Content-Type': contentType, 'Content-Length': info.size });
       res.end(req.method === 'HEAD' ? undefined : await readFile(canonicalFile));
     } catch (error) {
