@@ -12,7 +12,7 @@ vm.createContext(helperContext);
 vm.runInContext(piperSource, helperContext);
 const piper = helperContext.echoPiperArabic;
 assert.ok(piper, 'Piper engine API is published');
-for (const id of ['piper:ar_JO-kareem-medium', 'piper:pt_PT-tugao-medium', 'piper:ko_KR-kss-medium', 'piper:zh_CN-huayan-medium', 'piper:af_ZA-google-medium', 'piper:ja_JP-kokoro-medium']) {
+for (const id of ['piper:ar_JO-kareem-medium', 'piper:pt_PT-tugao-medium', 'piper:ko_KR-kss-medium', 'piper:zh_CN-huayan-medium', 'piper:af_ZA-google-medium', 'piper:ja_JP-kokoro-medium', 'piper:en_US-lessac-medium', 'piper:en_US-amy-medium', 'piper:en_GB-alba-medium']) {
   const info = piper.voices[id];
   assert.ok(info, 'Voice listed: ' + id);
   assert.ok(info.modelUrl.endsWith('.onnx'), 'Model URL for ' + id);
@@ -226,7 +226,10 @@ for (const [id, name, pattern, size] of [
   ['piper:ko_KR-kss-medium', 'Kss', /Korean/, 60],
   ['piper:zh_CN-huayan-medium', 'Huayan', /Chinese \(Mandarin\)/, 60],
   ['piper:af_ZA-google-medium', 'Anel', /Afrikaans/, 75],
-  ['piper:ja_JP-kokoro-medium', 'Sora', /Japanese/, 120]
+  ['piper:ja_JP-kokoro-medium', 'Sora', /Japanese/, 120],
+  ['piper:en_US-lessac-medium', 'Lessac', /English \(US\)/, 60],
+  ['piper:en_US-amy-medium', 'Amy', /English \(US\)/, 60],
+  ['piper:en_GB-alba-medium', 'Alba', /English \(UK\)/, 60]
 ]) {
   env.state.voice = id;
   assert.equal(k.selected(), name);

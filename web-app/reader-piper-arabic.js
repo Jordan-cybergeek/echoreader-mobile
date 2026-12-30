@@ -97,6 +97,51 @@
       commonSample: 'voice-samples/piper-ja_JP-kokoro-medium-common.wav?v=1',
       modelUrl: PIPER_BASE + 'ja/ja_JP/kokoro/medium/ja_JP-kokoro-medium.onnx',
       configUrl: PIPER_BASE + 'ja/ja_JP/kokoro/medium/ja_JP-kokoro-medium.onnx.json'
+    },
+    'piper:en_US-lessac-medium': {
+      id: 'en_US-lessac-medium',
+      name: 'Lessac',
+      lang: 'English (US)',
+      code: 'en',
+      engine: 'espeak',
+      espeak: 'en',
+      traits: 'Clear · Natural · American English',
+      uses: 'English fiction, articles & everyday reading',
+      intro: 'Clear, natural American English narration on this device (~60 MB model, downloaded once).',
+      introSample: 'voice-samples/piper-en_US-lessac-medium.wav?v=1',
+      commonSample: 'voice-samples/piper-en_US-lessac-medium-common.wav?v=1',
+      modelUrl: PIPER_BASE + 'en/en_US/lessac/medium/en_US-lessac-medium.onnx',
+      configUrl: PIPER_BASE + 'en/en_US/lessac/medium/en_US-lessac-medium.onnx.json'
+    },
+    'piper:en_US-amy-medium': {
+      id: 'en_US-amy-medium',
+      name: 'Amy',
+      lang: 'English (US)',
+      code: 'en',
+      engine: 'espeak',
+      espeak: 'en',
+      traits: 'Clear · Warm · American English',
+      uses: 'English fiction, articles & everyday reading',
+      intro: 'Clear, warm American English narration on this device (~60 MB model, downloaded once).',
+      introSample: 'voice-samples/piper-en_US-amy-medium.wav?v=1',
+      commonSample: 'voice-samples/piper-en_US-amy-medium-common.wav?v=1',
+      modelUrl: PIPER_BASE + 'en/en_US/amy/medium/en_US-amy-medium.onnx',
+      configUrl: PIPER_BASE + 'en/en_US/amy/medium/en_US-amy-medium.onnx.json'
+    },
+    'piper:en_GB-alba-medium': {
+      id: 'en_GB-alba-medium',
+      name: 'Alba',
+      lang: 'English (UK)',
+      code: 'en',
+      engine: 'espeak',
+      espeak: 'en',
+      traits: 'Clear · Bright · British English',
+      uses: 'English fiction, articles & everyday reading',
+      intro: 'Clear, bright British English narration on this device (~60 MB model, downloaded once).',
+      introSample: 'voice-samples/piper-en_GB-alba-medium.wav?v=1',
+      commonSample: 'voice-samples/piper-en_GB-alba-medium-common.wav?v=1',
+      modelUrl: PIPER_BASE + 'en/en_GB/alba/medium/en_GB-alba-medium.onnx',
+      configUrl: PIPER_BASE + 'en/en_GB/alba/medium/en_GB-alba-medium.onnx.json'
     }
   };
 

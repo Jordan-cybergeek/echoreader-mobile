@@ -386,6 +386,39 @@ const extraPiper = [
     uses: 'Japanese fiction, articles &amp; everyday reading',
     intro: 'voice-samples/piper-ja_JP-kokoro-medium.wav?v=1',
     common: 'voice-samples/piper-ja_JP-kokoro-medium-common.wav?v=1'
+  },
+  {
+    id: 'piper:en_US-lessac-medium',
+    option: 'Piper · Lessac (English (US))',
+    name: 'Lessac',
+    book: 'Hello. This is a clear English book for reading.',
+    bookLabel: 'Book: English',
+    traits: 'Clear · Natural · American English',
+    uses: 'English fiction, articles &amp; everyday reading',
+    intro: 'voice-samples/piper-en_US-lessac-medium.wav?v=1',
+    common: 'voice-samples/piper-en_US-lessac-medium-common.wav?v=1'
+  },
+  {
+    id: 'piper:en_US-amy-medium',
+    option: 'Piper · Amy (English (US))',
+    name: 'Amy',
+    book: 'Hello. This is a warm English book for reading.',
+    bookLabel: 'Book: English',
+    traits: 'Clear · Warm · American English',
+    uses: 'English fiction, articles &amp; everyday reading',
+    intro: 'voice-samples/piper-en_US-amy-medium.wav?v=1',
+    common: 'voice-samples/piper-en_US-amy-medium-common.wav?v=1'
+  },
+  {
+    id: 'piper:en_GB-alba-medium',
+    option: 'Piper · Alba (English (UK))',
+    name: 'Alba',
+    book: 'Hello. This is a bright British English book for reading.',
+    bookLabel: 'Book: English',
+    traits: 'Clear · Bright · British English',
+    uses: 'English fiction, articles &amp; everyday reading',
+    intro: 'voice-samples/piper-en_GB-alba-medium.wav?v=1',
+    common: 'voice-samples/piper-en_GB-alba-medium-common.wav?v=1'
   }
 ];
 for (const v of extraPiper) {
