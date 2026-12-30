@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import assert from 'node:assert/strict';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createReaderPreviewServer } from './serve-reader-preview.mjs';
@@ -183,6 +184,32 @@ try {
     if (card) card.click();
   });
   await mobile.waitForSelector('#reader-dialog[open] [data-voice-picker-open]', { timeout: 10000 });
+  // Reproduce a narrator near the end of a long list without triggering a model download.
+  const previousVoice = await mobile.$eval('#reader-voice', select => {
+    const previous = select.value;
+    select.value = 'piper:en_GB-cori-medium';
+    return previous;
+  });
+  for (const [width, height] of [[413, 632], [320, 568], [568, 320]]) {
+    await mobile.setViewport({ width, height, isMobile: true, hasTouch: true });
+    await mobile.evaluate(() => window.echoVoicePicker.open());
+    const reachable = await mobile.evaluate(() => {
+      const sheet = document.querySelector('#voice-picker-dialog');
+      const controls = ['[data-voice-picker-close]', '[data-voice-picker-apply]',
+        '.voice-row.is-selected [data-voice-play="piper:en_GB-cori-medium"]'];
+      return controls.every(selector => {
+        const el = sheet.querySelector(selector);
+        if (!el) return false;
+        const box = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      });
+    });
+    assert.ok(reachable, `Voice selection, Close and Apply must remain reachable at ${width}x${height}`);
+    await mobile.screenshot({ path: path.join(SHOT_DIR, `voice-picker-${width}x${height}.png`) });
+    await mobile.click('[data-voice-picker-close]');
+  }
+  await mobile.$eval('#reader-voice', (select, value) => { select.value = value; }, previousVoice);
+  await mobile.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
   await mobile.click('[data-voice-picker-open]');
   await mobile.waitForSelector('#voice-picker-dialog[open]', { timeout: 5000 });
   await new Promise(r => setTimeout(r, 300));

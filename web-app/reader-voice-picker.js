@@ -1,6 +1,5 @@
 /* Voice settings sheet for the reader. Pick a narrator and hear short prerecorded samples
- * without changing the selection. Previews never load the Kokoro model.
- * Reserved for a future Expressive Narration section: [data-voice-expression-slot]. */
+ * without changing the selection. Previews never load the Kokoro model. */
 (function () {
   'use strict';
 
@@ -302,8 +301,9 @@
     dialog.innerHTML = '<div class="voice-picker-sheet">' +
       '<header class="voice-picker-head">' +
       '<button type="button" class="voice-picker-close" data-voice-picker-close aria-label="Close voice settings">' + icon('close', 18) + '</button>' +
-      '<div class="voice-picker-heading"><span class="eyebrow">Narration</span><h2 id="voice-picker-title">Voice settings</h2>' +
-      '<p>Pick a narrator. Tap play to hear a short sample without changing your choice.</p></div></header>' +
+      '<div class="voice-picker-heading"><h2 id="voice-picker-title">Voice settings</h2>' +
+      '<p>Tap play to preview a narrator.</p></div></header>' +
+      '<div class="voice-picker-body"><div class="voice-picker-tools">' +
       '<section class="voice-current" data-voice-overview aria-label="Current narrator"></section>' +
       '<label class="voice-picker-search">' + icon('search', 16) +
       '<input type="search" data-voice-search placeholder="Search voices" aria-label="Search voices" autocomplete="off"></label>' +
@@ -312,9 +312,8 @@
       '<div class="voice-preview-mode" role="group" aria-label="Preview sample type">' +
       '<span>Preview</span>' +
       '<button type="button" data-voice-mode="intro" aria-pressed="true">Introduction</button>' +
-      '<button type="button" data-voice-mode="common" aria-pressed="false">Same sentence</button></div>' +
-      '<div class="voice-picker-list" data-voice-list></div>' +
-      '<div class="voice-expression" data-voice-expression-slot hidden></div>' +
+      '<button type="button" data-voice-mode="common" aria-pressed="false">Same sentence</button></div></div>' +
+      '<div class="voice-picker-list" data-voice-list></div></div>' +
       '<footer class="voice-picker-foot"><span class="voice-picker-status" role="status" aria-live="polite" data-voice-picker-status></span>' +
       '<button type="button" class="voice-picker-apply" data-voice-picker-apply>Apply voice</button></footer></div>';
     dialog.addEventListener('click', function (event) { if (event.target === dialog) close(); });
@@ -399,7 +398,7 @@
     return items.some(function (item) { return item.value && langCodeFor(item) === code; });
   }
 
-  function renderList() {
+  function renderList(keepPosition) {
     var select = nativeSelect();
     var list = dialog && dialog.querySelector('[data-voice-list]');
     if (!select || !list) return;
@@ -421,6 +420,7 @@
       shown++;
     });
     list.innerHTML = shown ? html : '<div class="voice-picker-empty">' + (activeLang !== 'all' && !hasLanguage(items, activeLang) ? 'No voices for this language yet. Choose All languages or another language.' : 'No voice matches your search.') + '</div>';
+    if (dialog.open && !keepPosition) list.scrollTop = 0;
   }
 
   function updateOverview() {
@@ -496,8 +496,25 @@
     syncTrigger();
     setStatus('');
     if (!sheet.open) sheet.showModal();
+    // Scroll only the results, leaving Close and Apply in place. Start at a whole row.
+    var body = sheet.querySelector('.voice-picker-body');
+    if (body) body.scrollTop = 0;
+    var tools = sheet.querySelector('.voice-picker-tools');
+    if (tools) tools.scrollTop = 0;
+    var list = sheet.querySelector('[data-voice-list]');
+    // A hidden dialog retains its last scroll offset until it is shown.
+    list.scrollTop = 0;
     var selectedRow = sheet.querySelector('.voice-row.is-selected');
-    if (selectedRow && typeof selectedRow.scrollIntoView === 'function') selectedRow.scrollIntoView({ block: 'center' });
+    if (selectedRow) {
+      var scroller = list.scrollHeight > list.clientHeight ? list : body;
+      var area = scroller.getBoundingClientRect();
+      var row = selectedRow.getBoundingClientRect();
+      if (row.bottom > area.bottom) {
+        var start = selectedRow.previousElementSibling || selectedRow;
+        var top = start.getBoundingClientRect().top;
+        scroller.scrollTop = (row.bottom - top <= area.height ? top : row.top) - area.top;
+      }
+    }
     var closeButton = sheet.querySelector('[data-voice-picker-close]');
     if (closeButton) closeButton.focus({ preventScroll: true });
   }
@@ -872,7 +889,7 @@
       if (nextMode === previewMode) return;
       if (previewingValue) stopAllPreviews();
       previewMode = nextMode;
-      renderList();
+      renderList(true);
       updateModeButtons();
       return;
     }
