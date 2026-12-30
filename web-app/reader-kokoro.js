@@ -10,8 +10,12 @@
   const intl=typeof echoLanguageEngine==='function'?echoLanguageEngine():null;
   const details=voice=>intl?.voices[String(voice).slice(7)];
   for(const [id,[,,name]] of Object.entries(intl?.voices||{}))voices.set('kokoro:'+id,name);
-  const spokenFor=(text,voice)=>details(voice)?text.normalize('NFC').replace(/\u00ad/g,''):spokenText(text);
-  const selected = () => voices.get(state.voice);
+  const piperInfo=voice=>(window.echoPiperArabic?.voices&&window.echoPiperArabic.voices[String(voice||'')])||null;
+  const isPiper=voice=>Boolean(piperInfo(voice));
+  const brand=()=>isPiper(state.voice)?'Piper':'Kokoro';
+  const rawVoice=voice=>{const v=String(voice||'');return v.startsWith('piper:')?v:v.slice(7);};
+  const spokenFor=(text,voice)=>isPiper(voice)?(String(text||'').normalize('NFC').replace(/[\u00ad\u200b\ufeff]/g,'').replace(/\s+/gu,' ').trim()||String(text||'')):details(voice)?text.normalize('NFC').replace(/\u00ad/g,''):spokenText(text);
+  const selected = () => voices.get(state.voice) || (isPiper(state.voice)?piperInfo(state.voice).name:undefined);
   const options = window.voiceOptions;
   window.voiceOptions = function () {
     const html = options();
@@ -41,6 +45,7 @@
     try { localStorage.setItem('echoreader-kokoro-cached-books-' + owner, JSON.stringify([...set])); } catch {}
   }
   function allow(bookId) {
+    if (isPiper(state.voice)) return window.echoPiperArabic ? window.echoPiperArabic.allow(state.voice) : false;
     if (!selected() || approved) return true;
     if (bookId != null && cachedBooksSet().has(String(bookId))) return true;
     approved = window.confirm('Try experimental Kokoro narration on this device? The first play downloads a 92 MB model plus voice and runtime files. Additional languages share a pronunciation pack (19 MB). Use Wi-Fi if possible. Your book text stays on the device for narration. You can switch back to a device voice at any time.');
@@ -132,13 +137,25 @@
   }
 
   function workerSource(){
-    return '('+synthesisWorker.toString()+')('+(intl?echoLanguageEngine.toString():'null')+')';
+    const piper=window.echoPiperArabic;
+    const piperSource=piper&&typeof piper.engineSource==='string'?piper.engineSource:'null';
+    const piperSpecs=piper&&piper.engineSpecs?JSON.stringify(piper.engineSpecs):'{}';
+    return '('+synthesisWorker.toString()+')('+(intl?echoLanguageEngine.toString():'null')+','+piperSource+','+piperSpecs+')';
   }
-  function synthesisWorker(factory) {
+  function synthesisWorker(factory, piperFactory, piperSpecs) {
     const languages=factory?.();
+    const piper=piperFactory?piperFactory(piperSpecs||{}):null;
     let model;
     self.onmessage = async ({data}) => {
       try {
+        if (piper && piper.handles(data.voice)) {
+          if (data.warm) { await piper.load(data.voice); postMessage({ready:true}); return; }
+          postMessage({generating:true});
+          const wav = await piper.generate(data);
+          const samples = wav.samples;
+          postMessage({samples,rate:wav.rate},[samples.buffer]);
+          return;
+        }
         const foreign=languages?.voices[data.voice];
         if(foreign)await languages.library();
         if (!model) {
@@ -184,7 +201,7 @@
     busyText = text;
     if(changed && typeof renderPlayer==='function') renderPlayer();
     const el = document.querySelector('#player .player-author');
-    if (el && selected()) el.textContent = text || 'Kokoro · '+selected();
+    if (el && selected()) el.textContent = text || brand()+' · '+selected();
     refreshReaderTransport();
   }
   function syncStatus() {
@@ -282,7 +299,7 @@
     dispose();
     const reason=error?.stage || 'Audio playback';
     const failure=error?.timedOut?' timed out after 90 seconds.':' failed'+(error?.message?': '+error.message+'.':'.');
-    hint='Kokoro '+reason.toLowerCase()+failure+' Tap Resume to retry Kokoro or use a device voice.';
+    hint=brand()+' '+reason.toLowerCase()+failure+' Tap Resume to retry '+brand()+' or use a device voice.';
     voiceStalled();
     notify(hint);
   }
@@ -306,7 +323,7 @@
       job.noticeTimer=setTimeout(()=>reportSlowGeneration(job),3000);
       return;
     }
-    message('Kokoro is still generating audio. It will play when ready.');
+    message(brand()+' is still generating audio. It will play when ready.');
   }
   let previewContext=null, previewNode=null, previewSample=null, previewTimer=null, previewText='', previewBusy=false, previewPlayer=null, previewToken=0, previewLock=false;
   // Older shared caches have no reliable owner. Never read or remove them here.
@@ -396,7 +413,8 @@
       if(owner!==ownerId() || epoch!==storageEpoch || (request.isCurrent && !request.isCurrent()))throw Error('Cancelled');
     };
     const text=String(request.text||'');
-    const voice=/^kokoro:/.test(String(request.voice||''))?request.voice:'kokoro:'+(request.voice||state.voice.slice(7));
+    const asked=String(request.voice||'');
+    const voice=/^(kokoro|piper):/.test(asked)?asked:isPiper(state.voice)?state.voice:'kokoro:'+(asked||state.voice.slice(7));
     const speed=Number(request.speed)||1;
     const quality=request.quality||window.EchoAudioCodec?.getQuality();
     const key=audioKey(request.bookId,voice,speed,text,request.offset,quality);
@@ -404,7 +422,7 @@
     const cached=await verifiedClip(cache,key);
     check();
     if(cached)return {...cached,cached:true,verified:true,key};
-    const data=await renderOnce(key,()=>generate(-3,{text:spokenFor(text,voice),voice:voice.slice(7),speed}));
+    const data=await renderOnce(key,()=>generate(-3,{text:spokenFor(text,voice),voice:rawVoice(voice),speed}));
     check();
     await writeAudioCacheKey(cache,key,data,{...request,voice,speed,quality});
     check();
@@ -490,7 +508,7 @@
   }
   async function generate(index,override,run) {
     if(run && !live(run))throw Error('Cancelled');
-    if(run && !approved && !allow())throw Error('Kokoro model download was cancelled');
+    if(run && !approved && !allow())throw Error(brand()+' model download was cancelled');
     clearTimeout(idle);
     if (pending) {
       const previous = pending;
@@ -511,7 +529,7 @@
             return;
           }
           if (data.backend) {
-            if (!pending.warm) message('Kokoro using CPU…');
+            if (!pending.warm) message(brand()+' using CPU…');
             return;
           }
           if (typeof data.progress==='number') {
@@ -521,11 +539,13 @@
                 if(data.modelBytes>(Number(localStorage.getItem(key))||0))localStorage.setItem(key,String(data.modelBytes));
               } catch {}
             }
-            if (data.loaded > (pending.loaded || 0)) {
-              pending.loaded=data.loaded;
-              watch(pending,data.progress===100?'Kokoro startup':'Voice model download');
+            // Separate downloads (voice model, pronunciation files) each restart progress at 0.
+            if (data.loaded > (pending.loaded || 0) || data.progress !== pending.progress) {
+              pending.loaded=Math.max(pending.loaded || 0, data.loaded || 0);
+              pending.progress=data.progress;
+              watch(pending,data.progress===100?brand()+' startup':'Voice model download');
             }
-            const label = data.progress < 0 ? 'Downloading voice model…' : data.progress >= 100 ? 'Starting Kokoro…' : 'Downloading voice model · '+data.progress+'%';
+            const label = data.progress < 0 ? 'Downloading voice model…' : data.progress >= 100 ? 'Starting '+brand()+'…' : 'Downloading voice model · '+data.progress+'%';
             if ((!pending.warm || (session && !source)) && label !== busyText) message(label);
             return;
           }
@@ -545,7 +565,7 @@
           job.done();
           if (job.warm && data.ready) job.resolve();
           else if (data.error || !data.samples?.length) {
-            const detail=typeof data.error==='string'?data.error:data.error?'Kokoro worker failed':'Kokoro returned no audio';
+            const detail=typeof data.error==='string'?data.error:data.error?brand()+' worker failed':brand()+' returned no audio';
             job.reject(Object.assign(Error(detail),{stage:job.stage}));
           }
           else {
@@ -553,13 +573,13 @@
           }
         };
         worker.onmessage=e=>finish(e.data);
-        worker.onerror=event=>finish({error:event.message || 'Kokoro worker failed'});
+        worker.onerror=event=>finish({error:event.message || brand()+' worker failed'});
       }
       let done;
       const completed = new Promise(resolveDone=>{done=resolveDone});
       pending={resolve,reject,done,completed,warm:index===-1,index,run};
-      watch(pending,'Kokoro loading');
-      worker.postMessage(index===-1 ? {warm:true,voice:state.voice.slice(7)} : override || payload(index));
+      watch(pending,brand()+' loading');
+      worker.postMessage(index===-1 ? {warm:true,voice:rawVoice(state.voice)} : override || payload(index));
     });
   }
   // Start model setup when a reader explicitly selects and approves Kokoro.
@@ -569,7 +589,7 @@
     previewText='';
     previewPlayer=state.player;
     syncStatus();
-    if(!approved || !selected() || worker || session)return;
+    if(isPiper(state.voice) || !approved || !selected() || worker || session)return;
     generate(-1).then(()=>{
       if(!session){clearTimeout(idle);idle=setTimeout(dispose,300000);}
     }).catch(()=>{if(!session && !pending)dispose();});
@@ -593,7 +613,7 @@
   }
   function prepareHelper(){
     const nav=window.navigator;
-    if(helper || helperDisabled || window.crossOriginIsolated || !window.caches ||
+    if(isPiper(state.voice) || helper || helperDisabled || window.crossOriginIsolated || !window.caches ||
       !(nav?.hardwareConcurrency>=6 && nav.deviceMemory>=8))return;
     try{
       const url=URL.createObjectURL(new Blob([workerSource()],{type:'text/javascript'}));
@@ -623,7 +643,7 @@
         }
       };
       helperJob={timer:setTimeout(onFailure,30000)};
-      instance.postMessage({warm:true,cacheOnly:true,voice:state.voice.slice(7)});
+      instance.postMessage({warm:true,cacheOnly:true,voice:rawVoice(state.voice)});
     }catch{retireHelper(true);}
   }
   function parallelPassage(run,index,key,slot){
@@ -631,7 +651,7 @@
     try{helper.postMessage(payload(index));}catch{retireHelper(true);}
   }
   function payload(index){
-    return {text:spokenFor(voiceQueue[index],state.voice),voice:state.voice.slice(7),speed:Number(state.speed)||1};
+    return {text:spokenFor(voiceQueue[index],state.voice),voice:rawVoice(state.voice),speed:Number(state.speed)||1};
   }
 
   const queue=[];
@@ -984,7 +1004,7 @@
       // Keep full preparation limited to short selections on memory-constrained devices.
       run.canPrepare=voiceQueue.length>1 && voiceQueue.length<=60 && voiceQueue.join('').length<=3200*(Number(state.speed)||1);
       context.resume().catch(e=>{if(run===session)fail(gen,e);});
-      message('Loading Kokoro…');
+      message('Loading '+brand()+'…');
       fill(run);
     }catch(e){queueMicrotask(()=>fail(gen,e));}
   }
@@ -995,7 +1015,7 @@
     context.resume().catch(e=>fail(gen,e));
     return true;
   }
-  window.echoKokoro={prepareAll,chunksFrom,selected,waiting,syncStatus,allow,begin,stop,resume,preview:previewVoice,stopPreview,synthesize,
+  window.echoKokoro={prepareAll,chunksFrom,selected,brand,waiting,syncStatus,allow,begin,stop,resume,preview:previewVoice,stopPreview,synthesize,
     approve:()=>{approved=true;},
     markBookCached,
     voiceGains:VOICE_GAINS,
@@ -1004,5 +1024,5 @@
     keyFor:audioKey,ownerId,cacheName,verifiedClip,clearAudioCache,
     busy:()=>Boolean(pending || session?.busy || (session && session.index<voiceQueue.length && queue.length<3)),
     pause:()=>{if(selected() && context) context.suspend().catch(()=>{});},
-    label:()=>busyText || 'Kokoro · '+selected()};
+    label:()=>busyText || brand()+' · '+selected()};
 })();

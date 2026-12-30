@@ -201,6 +201,7 @@ const context = {
 context.window = context;
 vm.createContext(context);
 vm.runInContext(fs.readFileSync('web-app/reader-kokoro-languages.js','utf8'),context);
+vm.runInContext(fs.readFileSync('web-app/reader-piper-arabic.js','utf8'),context);
 vm.runInContext(pickerSource, context);
 
 // 1. All 14 Kokoro voices render with personality traits & recommended uses.
@@ -287,6 +288,7 @@ context.activeBook = { id: 'es-book', text: 'El viento de la tarde cruzaba los c
 context.echoVoicePicker.open();
 assert.ok(langBarEl.innerHTML.includes('Book: Spanish'), 'Detects Spanish book language');
 assert.ok(listEl.innerHTML.includes('kokoro:ef_dora'));
+assert.ok(listEl.innerHTML.includes('Spanish fiction, stories &amp; everyday reading'), 'Foreign voice shows recommended uses');
 assert.ok(!listEl.innerHTML.includes('kokoro:ff_siwis'));
 assert.ok(!listEl.innerHTML.includes('kokoro:af_bella'), 'Hides English-only Kokoro voices when filtering for Spanish unless overridden');
 function language(value) {
@@ -301,4 +303,124 @@ assert.ok(!listEl.innerHTML.includes('kokoro:ff_siwis'));
 language('de');
 assert.ok(!listEl.innerHTML.includes('kokoro:'));
 context.activeBook = null;
-console.log('Multilingual detection & compatible voice filtering test passed.');
+// Arabic script detection and Arabic Piper voice description/preview.
+const arabicVoice = 'piper:ar_JO-kareem-medium';
+const arabicOption = { tagName: 'OPTION', value: arabicVoice, textContent: 'Piper · Kareem (Arabic)' };
+options.push(arabicOption);
+selectEl.children[0].children.push(arabicOption);
+const arabicPlay = Object.assign(makeEl('button'), { dataset: { voicePlay: arabicVoice, voiceName: 'Kareem' } });
+playButtons.set(arabicVoice, arabicPlay);
+context.activeBook = { id: 'ar-book', text: 'كان الطفل يقرأ كتاباً بجانب النهر في صباح هادئ.' };
+context.echoVoicePicker.open();
+assert.ok(langBarEl.innerHTML.includes('Book: Arabic'), 'Detects Arabic books');
+assert.ok(listEl.innerHTML.includes(arabicVoice), 'Shows Arabic Piper voice');
+assert.ok(listEl.innerHTML.includes('Clear · Natural · Modern Standard Arabic'), 'Arabic voice shows traits');
+assert.ok(listEl.innerHTML.includes('Arabic fiction, articles &amp; everyday reading'), 'Arabic voice shows uses');
+assert.ok(filtersEl.innerHTML.includes('Piper AI'), 'Piper voices get their own filter');
+clickClosest({ '[data-voice-play]': arabicPlay });
+assert.equal(createdAudios.at(-1).src, 'voice-samples/piper-ar_JO-kareem-medium.wav?v=1', 'Arabic preview uses bundled sample');
+createdAudios.at(-1).emit('playing');
+assert.ok(arabicPlay.classList.contains('is-playing'));
+// Arabic comparison sentence preview uses its bundled common clip too.
+clickClosest({ '[data-voice-mode]': modeButtons[1] });
+clickClosest({ '[data-voice-play]': arabicPlay });
+assert.equal(createdAudios.at(-1).src, 'voice-samples/piper-ar_JO-kareem-medium-common.wav?v=1', 'Arabic common preview uses bundled sample');
+createdAudios.at(-1).emit('playing');
+assert.ok(arabicPlay.classList.contains('is-playing'));
+createdAudios.at(-1).emit('ended');
+assert.equal(statusEl.textContent, '', 'Preview ended cleanly');
+context.activeBook = null;
+// New Piper voices: detection, descriptions and intro/common preview playback.
+const extraPiper = [
+  {
+    id: 'piper:pt_PT-tugao-medium',
+    option: 'Piper · Tugão (Portuguese (Portugal))',
+    name: 'Tugão',
+    book: 'Olá, este é um livro em português de Portugal com uma história antiga.',
+    bookLabel: 'Book: Portuguese',
+    traits: 'Clear · Warm · European Portuguese',
+    uses: 'Portuguese fiction, articles &amp; everyday reading',
+    intro: 'voice-samples/piper-pt_PT-tugao-medium.wav?v=1',
+    common: 'voice-samples/piper-pt_PT-tugao-medium-common.wav?v=1'
+  },
+  {
+    id: 'piper:ko_KR-kss-medium',
+    option: 'Piper · Kss (Korean)',
+    name: 'Kss',
+    book: '안녕하세요. 오늘은 좋은 책을 함께 읽어요.',
+    bookLabel: 'Book: Korean',
+    traits: 'Clear · Steady · Natural Korean',
+    uses: 'Korean fiction, articles &amp; everyday reading',
+    intro: 'voice-samples/piper-ko_KR-kss-medium.wav?v=1',
+    common: 'voice-samples/piper-ko_KR-kss-medium-common.wav?v=1'
+  },
+  {
+    id: 'piper:zh_CN-huayan-medium',
+    option: 'Piper · Huayan (Chinese (Mandarin))',
+    name: 'Huayan',
+    book: '你好，欢迎来到阅读的世界。这是一本好书。',
+    bookLabel: 'Book: Chinese',
+    traits: 'Clear · Gentle · Mandarin Chinese',
+    uses: 'Chinese fiction, articles &amp; everyday reading',
+    intro: 'voice-samples/piper-zh_CN-huayan-medium.wav?v=1',
+    common: 'voice-samples/piper-zh_CN-huayan-medium-common.wav?v=1'
+  },
+  {
+    id: 'piper:af_ZA-google-medium',
+    option: 'Piper · Anel (Afrikaans)',
+    name: 'Anel',
+    book: "Goeiemôre. Dit is 'n mooi dag en die boek is baie interessant.",
+    bookLabel: 'Book: Afrikaans',
+    traits: 'Clear · Natural · Afrikaans',
+    uses: 'Afrikaans fiction, articles &amp; everyday reading',
+    intro: 'voice-samples/piper-af_ZA-google-medium.wav?v=1',
+    common: 'voice-samples/piper-af_ZA-google-medium-common.wav?v=1'
+  },
+  {
+    id: 'piper:ja_JP-kokoro-medium',
+    option: 'Piper · Sora (Japanese)',
+    name: 'Sora',
+    book: 'こんにちは。今日は良い天気です。これは日本語の本です。',
+    bookLabel: 'Book: Japanese',
+    traits: 'Clear · Gentle · Natural Japanese',
+    uses: 'Japanese fiction, articles &amp; everyday reading',
+    intro: 'voice-samples/piper-ja_JP-kokoro-medium.wav?v=1',
+    common: 'voice-samples/piper-ja_JP-kokoro-medium-common.wav?v=1'
+  }
+];
+for (const v of extraPiper) {
+  const opt = { tagName: 'OPTION', value: v.id, textContent: v.option };
+  options.push(opt);
+  selectEl.children[0].children.push(opt);
+  const btn = Object.assign(makeEl('button'), { dataset: { voicePlay: v.id, voiceName: v.name } });
+  playButtons.set(v.id, btn);
+  context.activeBook = { id: 'book-' + v.id, text: v.book };
+  context.echoVoicePicker.open();
+  assert.ok(langBarEl.innerHTML.includes(v.bookLabel), 'Detects book language for ' + v.id);
+  assert.ok(listEl.innerHTML.includes(v.id), 'Shows ' + v.id);
+  assert.ok(listEl.innerHTML.includes(v.traits), 'Shows traits for ' + v.id);
+  assert.ok(listEl.innerHTML.includes(v.uses), 'Shows uses for ' + v.id);
+  clickClosest({ '[data-voice-play]': btn });
+  assert.equal(createdAudios.at(-1).src, v.intro, 'Intro preview uses bundled sample for ' + v.id);
+  createdAudios.at(-1).emit('playing');
+  assert.ok(btn.classList.contains('is-playing'));
+  clickClosest({ '[data-voice-mode]': modeButtons[1] });
+  clickClosest({ '[data-voice-play]': btn });
+  assert.equal(createdAudios.at(-1).src, v.common, 'Common preview uses bundled sample for ' + v.id);
+  createdAudios.at(-1).emit('playing');
+  assert.ok(btn.classList.contains('is-playing'));
+  assert.ok(fs.existsSync('web-app/' + v.intro.split('?')[0]), 'Intro sample file exists for ' + v.id);
+  assert.ok(fs.existsSync('web-app/' + v.common.split('?')[0]), 'Common sample file exists for ' + v.id);
+  const wav = fs.readFileSync('web-app/' + v.common.split('?')[0]);
+  assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(wav.readUInt16LE(22), 1, 'Mono preview sample for ' + v.id);
+  assert.equal(wav.readUInt32LE(24), 24000, '24 kHz preview sample for ' + v.id);
+  context.activeBook = null;
+}
+for (const foreignId of Object.keys(context.echoLanguageEngine().voices)) {
+  assert.ok(fs.statSync('web-app/voice-samples/kokoro-' + foreignId + '.wav').size > 20000, 'Foreign intro sample exists: ' + foreignId);
+  assert.ok(fs.statSync('web-app/voice-samples/kokoro-' + foreignId + '-common.wav').size > 20000, 'Foreign common sample exists: ' + foreignId);
+}
+assert.ok(fs.statSync('web-app/voice-samples/piper-ar_JO-kareem-medium.wav').size > 20000, 'Arabic intro sample exists');
+assert.ok(fs.statSync('web-app/voice-samples/piper-ar_JO-kareem-medium-common.wav').size > 20000, 'Arabic common sample exists');
+console.log('Multilingual detection, new Piper voices (including Afrikaans and Japanese) and preview playback tests passed.');

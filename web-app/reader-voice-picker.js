@@ -123,14 +123,31 @@
   };
 
   var foreign = typeof echoLanguageEngine === 'function' ? echoLanguageEngine().voices : {};
-  var BUNDLED_FOREIGN_SAMPLES = { ef_dora: 1, em_alex: 1, ff_siwis: 1, hf_alpha: 1, if_sara: 1, pf_dora: 1 };
+  var FOREIGN_PROFILES = {
+    ef_dora: { traits: 'Warm · Clear · Friendly', uses: 'Spanish fiction, stories & everyday reading', intro: 'Warm, clear and friendly Spanish narration. Well suited for stories, novels and everyday reading.' },
+    em_alex: { traits: 'Calm · Clear · Balanced', uses: 'Spanish fiction, articles & informative reading', intro: 'Calm, clear and balanced Spanish narration. Good for stories, articles and informative books.' },
+    ff_siwis: { traits: 'Soft · Clear · Gentle', uses: 'French fiction, classics & relaxed listening', intro: 'Soft, clear and gentle French narration. A good fit for novels, classics and relaxed listening.' },
+    hf_alpha: { traits: 'Clear · Warm · Natural', uses: 'Hindi fiction, stories & everyday reading', intro: 'Clear, warm and natural Hindi narration. Good for stories, novels and everyday reading.' },
+    if_sara: { traits: 'Bright · Clear · Expressive', uses: 'Italian fiction, stories & everyday reading', intro: 'Bright, clear and expressive Italian narration. Works well for stories, novels and everyday reading.' },
+    pf_dora: { traits: 'Warm · Clear · Friendly', uses: 'Portuguese fiction, stories & everyday reading', intro: 'Warm, clear and friendly Brazilian Portuguese narration. Good for stories, novels and everyday reading.' },
+    pm_alex: { traits: 'Calm · Clear · Steady', uses: 'Portuguese fiction, articles & informative reading', intro: 'Calm, clear and steady Brazilian Portuguese narration. Suited to stories, articles and informative books.' },
+    pm_santa: { traits: 'Soft · Warm · Comforting', uses: 'Portuguese novels, reflection & cosy listening', intro: 'Soft, warm and comforting Brazilian Portuguese narration. Pleasant for novels, reflection and winding down.' }
+  };
+  var BUNDLED_FOREIGN_SAMPLES = { ef_dora: 1, em_alex: 1, ff_siwis: 1, hf_alpha: 1, if_sara: 1, pf_dora: 1, pm_alex: 1, pm_santa: 1 };
   Object.entries(foreign).forEach(function (entry) {
     var id = entry[0], spec = entry[1];
-    KOKORO_PROFILES[id] = { traits: spec[1], uses: '', intro: spec[1] + ' narration' };
+    KOKORO_PROFILES[id] = FOREIGN_PROFILES[id] || { traits: spec[1], uses: '', intro: spec[1] + ' narration' };
     if (BUNDLED_FOREIGN_SAMPLES[id]) {
       KOKORO_SAMPLES['kokoro:' + id] = 'voice-samples/kokoro-' + id + '.wav?v=1';
       KOKORO_COMMON_SAMPLES['kokoro:' + id] = 'voice-samples/kokoro-' + id + '-common.wav?v=1';
     }
+  });
+  var PIPER_SAMPLES = {}, PIPER_COMMON_SAMPLES = {};
+  Object.entries((window.echoPiperArabic && window.echoPiperArabic.voices) || {}).forEach(function (entry) {
+    var id = entry[0], info = entry[1];
+    var key = /^piper:/.test(id) ? id : 'piper:' + id;
+    if (info.introSample) PIPER_SAMPLES[key] = info.introSample;
+    if (info.commonSample) PIPER_COMMON_SAMPLES[key] = info.commonSample;
   });
   function detectBookLanguage() {
     var book = (typeof activeBook !== 'undefined' && activeBook) || null;
@@ -139,9 +156,13 @@
     }
     var sample = String(book && book.text || '').slice(0, 1200).toLowerCase();
     var metadata = String(book && (book.language || book.lang) || '').toLowerCase().split(/[-_]/)[0];
-    var labels = { es:'Spanish', fr:'French', it:'Italian', pt:'Portuguese', hi:'Hindi', en:'English', de:'German' };
+    var labels = { es:'Spanish', fr:'French', it:'Italian', pt:'Portuguese', hi:'Hindi', en:'English', de:'German', af:'Afrikaans', ar:'Arabic', zh:'Chinese', ja:'Japanese', ko:'Korean' };
     if (Object.hasOwn(labels,metadata)) return { code:metadata, label:labels[metadata] };
     if (/[\u0900-\u097f]{3}/.test(sample)) return { code:'hi', label:'Hindi' };
+    if (/[\u0600-\u06ff]{3}/.test(sample)) return { code:'ar', label:'Arabic' };
+    if (/[\uac00-\ud7af]{2}/.test(sample)) return { code:'ko', label:'Korean' };
+    if (/[\u3040-\u30ff]{2}/.test(sample)) return { code:'ja', label:'Japanese' };
+    if (/[\u4e00-\u9fff]{3}/.test(sample)) return { code:'zh', label:'Chinese' };
     if (!sample.trim()) return { code: 'en', label: 'English' };
     var scores = {
       es: (sample.match(/\b(el|la|los|las|que|de|en|por|para|con|una|es)\b/g) || []).length,
@@ -149,18 +170,22 @@
       pt: (sample.match(/\b(o|a|os|as|que|de|em|para|com|uma|não|por)\b/g) || []).length,
       de: (sample.match(/\b(der|die|das|und|ist|ein|eine|nicht|mit|auf|für)\b/g) || []).length,
       it: (sample.match(/\b(il|la|le|che|di|per|con|una|non|sono|nel)\b/g) || []).length,
+      af: (sample.match(/\b(die|van|en|is|het|nie|met|vir|dat|op|baie|boek|hierdie)\b/g) || []).length,
       en: (sample.match(/\b(the|and|that|with|for|was|not|from|this|have|you)\b/g) || []).length
     };
     var best = 'en', bestScore = scores.en;
     Object.keys(scores).forEach(function (code) {
       if (code !== 'en' && scores[code] > bestScore + 2) { best = code; bestScore = scores[code]; }
     });
-    var names = { en: 'English', es: 'Spanish', fr: 'French', pt: 'Portuguese', de: 'German', it: 'Italian' };
+    var names = { en: 'English', es: 'Spanish', fr: 'French', pt: 'Portuguese', de: 'German', it: 'Italian', af: 'Afrikaans', ar: 'Arabic', zh: 'Chinese', ja: 'Japanese', ko: 'Korean' };
     return { code: best, label: names[best] || 'English' };
   }
 
   function langCodeFor(item) {
-    if (item.kind === 'piper') return 'ar';
+    if (item.kind === 'piper') {
+      var piper = window.echoPiperArabic && window.echoPiperArabic.voices && window.echoPiperArabic.voices[item.value];
+      return (piper && piper.code) || 'ar';
+    }
     if (item.kind === 'kokoro') {
       var spec = foreign[item.value.slice(7)];
       return spec ? spec[0].split('-')[0] : 'en';
@@ -194,7 +219,7 @@
     var group = (groupLabel || '').trim();
     var value = option.value || '';
     var name = raw, lang = '', tag = '', kind = 'device', preview = true;
-    if (/^kokoro:/.test(value) || /kokoro/i.test(raw) || /kokoro/i.test(group)) {
+    if (!/^piper:/.test(value) && (/^kokoro:/.test(value) || /kokoro/i.test(raw) || /kokoro/i.test(group))) {
       var rest = raw.replace(/^[^·]*·\s*/, '').trim();
       var match = rest.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
       name = match ? match[1] : (rest || raw);
@@ -257,7 +282,7 @@
         '<span class="voice-row-play-spinner" aria-hidden="true"></span>' +
         '<span class="voice-row-play-state" aria-hidden="true"></span></button>'
       : '';
-    var meta = item.kind === 'kokoro' && item.traits
+    var meta = (item.kind === 'kokoro' || item.kind === 'piper') && item.traits
       ? '<div class="voice-row-title"><strong>' + escHtml(item.name) + '</strong><span class="voice-row-lang">' + escHtml(item.lang || 'English') + '</span></div>' +
         '<small>' + escHtml(item.intro || item.traits) + '</small>' +
         '<small class="voice-row-use">' + escHtml(item.uses) + '</small>'
@@ -321,6 +346,7 @@
     items.forEach(function (item) { kinds[item.kind] = (kinds[item.kind] || 0) + 1; });
     var entries = [['all', 'All']];
     if (kinds.kokoro) entries.push(['kokoro', 'Kokoro AI']);
+    if (kinds.piper) entries.push(['piper', 'Piper AI']);
     if (kinds.device) entries.push(['device', 'Device']);
     if (kinds.google) entries.push(['google', 'Google']);
     return entries.map(function (entry) {
@@ -337,12 +363,23 @@
     var langBar = dialog.querySelector('[data-voice-lang-bar]');
     if (langBar) {
       var activeCode = languageFilter === 'auto' ? detectedLang.code : languageFilter;
-      var names = { en: 'English', es: 'Spanish', fr: 'French', pt: 'Portuguese', hi: 'Hindi', it: 'Italian', de: 'German', ar: 'Arabic', zh: 'Chinese', ja: 'Japanese' };
-      var opts = [['auto', 'Book: ' + detectedLang.label], ['all', 'All languages'], ['en', 'English'], ['es', 'Spanish'], ['fr', 'French'], ['pt', 'Portuguese'], ['hi', 'Hindi'], ['it', 'Italian'], ['de', 'German'], ['ar', 'Arabic'], ['zh', 'Chinese'], ['ja', 'Japanese']];
-      var supported = Object.values(foreign).some(function (entry) { return entry[0].split('-')[0] === activeCode; });
-      var note = !supported && activeCode !== 'en' && activeCode !== 'all'
-        ? '<span class="voice-lang-note">No Kokoro narrator for this language. Showing ' + escHtml(names[activeCode] || activeCode) + ' device/cloud voices.</span>'
-        : '';
+      var names = { en: 'English', af: 'Afrikaans', es: 'Spanish', fr: 'French', pt: 'Portuguese', hi: 'Hindi', it: 'Italian', de: 'German', ar: 'Arabic', zh: 'Chinese', ja: 'Japanese', ko: 'Korean' };
+      var order = ['en', 'af', 'es', 'fr', 'pt', 'hi', 'it', 'ar', 'ko', 'zh', 'ja', 'de'];
+      var present = {};
+      items.forEach(function (item) {
+        if (!item.value) return;
+        var code = langCodeFor(item);
+        if (code) present[code] = true;
+      });
+      var opts = [['auto', 'Book: ' + detectedLang.label], ['all', 'All languages']];
+      order.forEach(function (code) { if (present[code]) opts.push([code, names[code] || code]); });
+      Object.keys(present).forEach(function (code) { if (order.indexOf(code) === -1) opts.push([code, names[code] || code]); });
+      var missing = activeCode !== 'all' && !present[activeCode];
+      var note = missing && languageFilter === 'auto'
+        ? '<span class="voice-lang-note">No narrator for ' + escHtml(detectedLang.label) + ' yet. Showing all voices.</span>'
+        : missing && activeCode !== 'en'
+          ? '<span class="voice-lang-note">No voice for ' + escHtml(names[activeCode] || activeCode) + ' yet. Choose another language.</span>'
+          : '';
       langBar.innerHTML = '<label class="voice-lang-select"><span>Language</span><select data-voice-lang aria-label="Narration language">' +
         opts.map(function (o) { return '<option value="' + o[0] + '"' + (languageFilter === o[0] ? ' selected' : '') + '>' + escHtml(o[1]) + '</option>'; }).join('') +
         '</select></label>' + note;
@@ -358,6 +395,10 @@
     });
   }
 
+  function hasLanguage(items, code) {
+    return items.some(function (item) { return item.value && langCodeFor(item) === code; });
+  }
+
   function renderList() {
     var select = nativeSelect();
     var list = dialog && dialog.querySelector('[data-voice-list]');
@@ -367,18 +408,19 @@
     var items = collect(select);
     renderFilters(items);
     var activeLang = languageFilter === 'auto' ? detectedLang.code : languageFilter;
+    if (languageFilter === 'auto' && activeLang !== 'all' && !hasLanguage(items, activeLang)) activeLang = 'all';
     var html = '', group = null, shown = 0;
     items.forEach(function (item) {
       if (filterType !== 'all' && item.kind !== filterType) return;
       if (activeLang !== 'all' && item.kind === 'kokoro' && langCodeFor(item) !== activeLang) return;
       if (activeLang !== 'all' && item.kind !== 'kokoro' && item.value && langCodeFor(item) !== activeLang) return;
       if (needle && (item.name + ' ' + item.lang + ' ' + item.tag + ' ' + item.group).toLowerCase().indexOf(needle) === -1) return;
-      var heading = item.kind === 'kokoro' ? 'Kokoro AI · On device' : item.kind === 'piper' ? 'Piper AI · Arabic (On device)' : item.kind === 'google' ? 'Google narration' : 'Device voices';
+      var heading = item.kind === 'kokoro' ? 'Kokoro AI · On device' : item.kind === 'piper' ? 'Piper AI · Multilingual (On device)' : item.kind === 'google' ? 'Google narration' : 'Device voices';
       if (heading !== group) { group = heading; html += '<h3 class="voice-group-title">' + escHtml(heading) + '</h3>'; }
       html += rowHtml(item);
       shown++;
     });
-    list.innerHTML = shown ? html : '<div class="voice-picker-empty">No voice matches your search.</div>';
+    list.innerHTML = shown ? html : '<div class="voice-picker-empty">' + (activeLang !== 'all' && !hasLanguage(items, activeLang) ? 'No voices for this language yet. Choose All languages or another language.' : 'No voice matches your search.') + '</div>';
   }
 
   function updateOverview() {
@@ -719,8 +761,25 @@
     stopAllPreviews();
     previewingValue = value;
     if (/^piper:/.test(value)) {
-      previewingValue = '';
-      setStatus('Arabic preview sample is not bundled yet. Select Kareem and tap Apply to use the on-device Arabic model (~60 MB).', true);
+      var piperSource = previewMode === 'common' ? PIPER_COMMON_SAMPLES[value] : PIPER_SAMPLES[value];
+      if (!piperSource) {
+        previewingValue = '';
+        markRow(value, 'error');
+        setStatus('This voice has no preview sample yet.', true);
+        return;
+      }
+      var piperToken = previewToken;
+      var isPiperCurrent = function () { return dialog && dialog.open && piperToken === previewToken && previewingValue === value; };
+      var piperPlaying = previewMode === 'common' ? 'Playing comparison sentence…' : 'Playing a short sample…';
+      audioPreview(value, piperSource, 'Could not play this sample. Please try again.', function (detail) {
+        webAudioPreview(value, piperSource, isPiperCurrent, function () {
+          previewingValue = ''; clearRowStates(); setStatus('');
+        }, function () {
+          previewingValue = '';
+          markRow(value, 'error');
+          setStatus(detail || 'Could not play this sample. Please try again.', true);
+        }, piperPlaying);
+      }, piperPlaying);
       return;
     }
     if (/^cloud:/.test(value)) {

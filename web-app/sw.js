@@ -8,7 +8,7 @@
 'use strict';
 
 var SHELL_PREFIX = 'echoreader-shell-';
-var SHELL_CACHE = SHELL_PREFIX + 'v11';
+var SHELL_CACHE = SHELL_PREFIX + 'v14';
 
 var SHELL_ASSETS = [
   './',
@@ -31,15 +31,15 @@ var SHELL_ASSETS = [
   './ui-sounds.js?v=mobile-ux-3',
   './reader-epub.js?v=1',
   './reader-covers.js?v=2',
-  './app.js?v=integrated-3',
+  './app.js?v=integrated-4',
   './reader-motion.js?v=shelf-8',
   './ai.js?v=v2-merge-1',
   './reader-audio-codec.js?v=audiobook-1',
   './reader-kokoro-languages.js?v=2',
-  './reader-kokoro.js?v=kokoro-audiobook-7',
-  './reader-piper-arabic.js?v=1',
+  './reader-kokoro.js?v=kokoro-audiobook-9',
+  './reader-piper-arabic.js?v=4',
   './reader-audiobook.js?v=audiobook-5',
-  './reader-voice-picker.js?v=voice-picker-18',
+  './reader-voice-picker.js?v=voice-picker-21',
   './memberships.js?v=v2-3',
   './reader-samples.js?v=reader-phone-8',
   './library-actions.js?v=covers-14',
