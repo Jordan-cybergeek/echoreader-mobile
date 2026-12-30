@@ -64,14 +64,14 @@ let installWait;
 listeners.get('install')({ waitUntil: p => { installWait = p; } });
 await installWait;
 assert.equal(skipped, true, 'SW calls skipWaiting on install');
-assert.ok(cacheData.has('echoreader-shell-v15'), 'Versioned shell cache created');
-assert.ok(cacheData.get('echoreader-shell-v15').has('./index.html'), 'index.html cached');
-assert.ok(cacheData.get('echoreader-shell-v15').has('./reader-audiobook.js?v=audiobook-5'));
-assert.ok(cacheData.get('echoreader-shell-v15').has('./memberships.js?v=v2-3'));
-assert.ok(cacheData.get('echoreader-shell-v15').has('./reader-kokoro.js?v=kokoro-audiobook-9'));
-assert.ok(cacheData.get('echoreader-shell-v15').has('./reader-piper-arabic.js?v=4'));
-assert.ok(cacheData.get('echoreader-shell-v15').has('./reader-voice-picker.js?v=voice-picker-22'));
-assert.ok(cacheData.get('echoreader-shell-v15').has('./reader-voice-picker.css?v=voice-picker-14'));
+assert.ok(cacheData.has('echoreader-shell-v16'), 'Versioned shell cache created');
+assert.ok(cacheData.get('echoreader-shell-v16').has('./index.html'), 'index.html cached');
+assert.ok(cacheData.get('echoreader-shell-v16').has('./reader-audiobook.js?v=audiobook-6'));
+assert.ok(cacheData.get('echoreader-shell-v16').has('./memberships.js?v=v2-3'));
+assert.ok(cacheData.get('echoreader-shell-v16').has('./reader-kokoro.js?v=kokoro-audiobook-9'));
+assert.ok(cacheData.get('echoreader-shell-v16').has('./reader-piper-arabic.js?v=4'));
+assert.ok(cacheData.get('echoreader-shell-v16').has('./reader-voice-picker.js?v=voice-picker-23'));
+assert.ok(cacheData.get('echoreader-shell-v16').has('./reader-voice-picker.css?v=voice-picker-14'));
 
 // 2. Activate removes old shell cache but PRESERVES audiobook caches.
 let activateWait;
@@ -120,7 +120,7 @@ listeners.get('fetch')({
   respondWith: p => { noStorePromise = p; }
 });
 await noStorePromise;
-assert.equal(cacheData.get('echoreader-shell-v15').has('https://echoreader.test/private-no-store.js'), false, 'no-store responses must never be cached');
+assert.equal(cacheData.get('echoreader-shell-v16').has('https://echoreader.test/private-no-store.js'), false, 'no-store responses must never be cached');
 
 console.log('Service Worker tests passed: shell install, update safety preserving audiobook caches, API/auth/billing/cross-origin bypass, offline cold-start navigation, and no-store guard.');
 

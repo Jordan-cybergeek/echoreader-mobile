@@ -47,7 +47,7 @@ class Element {
 const page = new Element(), title = new Element('h1'), shell = new Element(), view = new Element(), profile = new Element('section');
 page.appendChild(title); view.appendChild(page);
 const targets = new Map();
-for (const selector of ['.profile-actions button', '#voice-setting', '#speed-setting', '[data-reader-appearance]', '[data-sound-preferences]']) {
+for (const selector of ['.profile-actions button', '[data-voice-picker-open]', '[data-profile-storage-open]', '#speed-setting', '[data-reader-appearance]', '[data-sound-preferences]']) {
   const element = new Element(selector.includes('setting') ? 'select' : selector.includes('button') ? 'button' : 'section');
   element.section = new Element('section');
   if (element.tagName === 'section') element.focusTarget = new Element('button');
@@ -60,7 +60,12 @@ document = {
   createElement: tag => new Element(tag),
   addEventListener: (type, handler) => { listeners.document[type] = handler; }
 };
-const window = { addEventListener: (type, handler) => { listeners.window[type] = handler; } };
+const opened = [];
+const window = {
+  addEventListener: (type, handler) => { listeners.window[type] = handler; },
+  echoVoicePicker: { open: trigger => opened.push(['voice', trigger]) },
+  echoAudiobook: { openStorage: (book, trigger) => opened.push(['storage', book, trigger]) }
+};
 const observed = [];
 vm.runInNewContext(source, { window, document, route: () => currentRoute, queueMicrotask: fn => fn(), uiIcon: name => `<svg data-icon="${name}"></svg>`, matchMedia: () => ({ matches: true }), MutationObserver: class { observe(node, options) { observed.push([node, options]); } } });
 const trigger = page.querySelector('[data-reader-settings-open]');
@@ -77,12 +82,19 @@ const sheet = document.body.children[0];
 assert.ok(sheet.open);
 assert.equal(trigger.getAttribute('aria-expanded'), 'true');
 assert.equal(document.activeElement, sheet.querySelector('[data-reader-settings-close]'));
-assert.equal(sheet.controls.size, 6);
-click(sheet.querySelector('[data-reader-settings-jump="voice"]'));
+assert.equal(sheet.controls.size, 7);
+const voice = sheet.querySelector('[data-reader-settings-jump="voice"]');
+const storage = sheet.querySelector('[data-reader-settings-jump="storage"]');
+assert.ok(!voice.hidden && !storage.hidden);
+click(voice);
+click(storage);
+assert.deepEqual(opened, [['voice', voice], ['storage', null, storage]]);
+assert.ok(sheet.open, 'Closing a child dialog returns to Settings');
+click(sheet.querySelector('[data-reader-settings-jump="speed"]'));
 assert.equal(sheet.open, false);
-assert.equal(document.activeElement, targets.get('#view #voice-setting'), 'Voice shortcut focuses the existing control');
-assert.equal(targets.get('#view #voice-setting').section.scrollOptions.block, 'center');
-assert.equal(targets.get('#view #voice-setting').section.scrollOptions.behavior, 'auto', 'Reduced motion skips smooth scrolling');
+assert.equal(document.activeElement, targets.get('#view #speed-setting'), 'Speed shortcut focuses the existing control');
+assert.equal(targets.get('#view #speed-setting').section.scrollOptions.block, 'center');
+assert.equal(targets.get('#view #speed-setting').section.scrollOptions.behavior, 'auto', 'Reduced motion skips smooth scrolling');
 
 click(trigger);
 let canceled = false;

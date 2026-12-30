@@ -796,9 +796,14 @@
     dialog.className = 'audiobook-dialog';
     dialog.setAttribute('aria-labelledby', 'audiobook-storage-title');
     dialog.innerHTML = '<div class="audiobook-sheet">' +
-      '<header class="audiobook-head"><div><span class="eyebrow">AUDIOBOOK STORAGE</span><h2 id="audiobook-storage-title">Audiobook storage</h2></div>' +
+      '<header class="audiobook-head"><div><span class="eyebrow">ON THIS DEVICE</span><h2 id="audiobook-storage-title">Audiobook storage</h2></div>' +
       '<button type="button" class="audiobook-close" data-ab-action="close" aria-label="Close audiobook storage">' + icon('close', 18) + '</button></header>' +
+      '<label class="audiobook-book-picker" hidden>Book<select data-ab-book aria-label="Choose a book"></select></label>' +
       '<div class="audiobook-scroll" data-ab-scroll></div></div>';
+    dialog.querySelector('[data-ab-book]').addEventListener('change', function (event) {
+      syncOwner();
+      if (dialog.open) showStorageBook(event.target.value);
+    });
     dialog.addEventListener('click', function (event) {
       if (event.target === dialog) { closeStorage(); return; }
       var action = event.target.closest && event.target.closest('[data-ab-action]');
@@ -828,18 +833,37 @@
   function openStorage(bookId, trigger) {
     syncOwner();
     var value = app();
-    var id = bookId || (activeJob && activeJob.bookId) || (value && value.books && value.books[0] && value.books[0].id);
-    if (!id || !bookById(id)) return false;
+    var books = value && Array.isArray(value.books) ? value.books : [];
+    if (bookId && !bookById(bookId)) return false;
+    var book = bookById(bookId) || bookById(activeJob && activeJob.bookId) || bookById(value && value.player) || books[0];
     opener = trigger || null;
-    dialogBookId = id;
-    panelStats = null;
     var sheet = ensureDialog();
+    // Keep the selector outside the live progress area. A refresh must not interrupt it.
+    var select = sheet.querySelector('[data-ab-book]');
+    select.parentElement.hidden = Boolean(bookId) || books.length < 2;
+    select.innerHTML = select.parentElement.hidden ? '' : books.map(function (entry) {
+      return '<option value="' + esc(entry.id) + '">' + esc(entry.title) + '</option>';
+    }).join('');
     if (!sheet.open) sheet.showModal();
-    renderPanel();
-    refreshStats();
+    if (!book) {
+      dialogBookId = panelStats = null;
+      sheet.querySelector('[data-ab-scroll]').innerHTML = '<p class="audiobook-note">Add a book to your library to manage audiobook downloads.</p>';
+      return true;
+    }
+    showStorageBook(book.id);
     refreshDevice();
     maybeResume();
     return true;
+  }
+
+  function showStorageBook(id) {
+    if (!id || !bookById(id)) return;
+    dialogBookId = id;
+    panelStats = null;
+    dialog.querySelector('[data-ab-book]').value = id;
+    dialog.querySelector('[data-ab-scroll]').scrollTop = 0;
+    renderPanel();
+    refreshStats();
   }
 
   function sectionQuality(plan, quality) {
@@ -1002,7 +1026,7 @@
     var freeBytes = panelDevice && panelDevice.quota > 0 ? Math.max(0, panelDevice.quota - panelDevice.usage) : null;
     var insufficient = freeBytes !== null && remainingChunks > 0 && remainingEstimate > freeBytes;
     var lowSpace = freeBytes !== null && !insufficient && remainingChunks > 0 && (freeBytes - remainingEstimate) < 50000000;
-    var voiceLine = info.kokoro ? (info.name + ' · ' + voiceAccentFor(info.voice) + ' · Kokoro AI') : 'Device voice · Kokoro AI needed for download';
+    var voiceLine = info.kokoro ? (info.name + ' · ' + voiceAccentFor(info.voice) + ' · Kokoro AI') : 'Offline downloads require Kokoro AI';
     var qualityLine = info.kokoro ? (' · ' + formatKbps(quality)) : '';
     var speedLine = info.speed !== 1 ? ' · ' + info.speed + '× speed' : '';
     var otherJob = activeJob && activeJob.bookId !== dialogBookId && (activeJob.status === 'running' || activeJob.status === 'paused' || activeJob.status === 'error') ? activeJob : null;
@@ -1181,12 +1205,7 @@
       return;
     }
     if (action === 'open-book') {
-      if (id && bookById(id)) {
-        dialogBookId = id;
-        panelStats = null;
-        renderPanel();
-        refreshStats();
-      }
+      showStorageBook(id);
       return;
     }
     if (action === 'delete-other-book') {

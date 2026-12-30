@@ -8,7 +8,7 @@
 'use strict';
 
 var SHELL_PREFIX = 'echoreader-shell-';
-var SHELL_CACHE = SHELL_PREFIX + 'v15';
+var SHELL_CACHE = SHELL_PREFIX + 'v16';
 
 var SHELL_ASSETS = [
   './',
@@ -23,32 +23,32 @@ var SHELL_ASSETS = [
   './library-actions.css?v=reader-phone-8',
   './reader-notifications.css?v=reader-phone-8',
   './reader-motion.css?v=home-shelf-carousel-1',
-  './reader-settings.css?v=reader-phone-8',
+  './reader-settings.css?v=reader-phone-9',
   './reader-voice-picker.css?v=voice-picker-14',
-  './reader-audiobook.css?v=audiobook-4',
+  './reader-audiobook.css?v=audiobook-5',
   './reader-responsive.css?v=home-shelf-carousel-1',
   './ui-icons.js?v=spectrum-7',
   './ui-sounds.js?v=mobile-ux-3',
   './reader-epub.js?v=1',
   './reader-covers.js?v=2',
-  './app.js?v=integrated-4',
+  './app.js?v=integrated-5',
   './reader-motion.js?v=shelf-8',
   './ai.js?v=v2-merge-1',
   './reader-audio-codec.js?v=audiobook-1',
   './reader-kokoro-languages.js?v=2',
   './reader-kokoro.js?v=kokoro-audiobook-9',
   './reader-piper-arabic.js?v=4',
-  './reader-audiobook.js?v=audiobook-5',
-  './reader-voice-picker.js?v=voice-picker-22',
+  './reader-audiobook.js?v=audiobook-6',
+  './reader-voice-picker.js?v=voice-picker-23',
   './memberships.js?v=v2-3',
   './reader-samples.js?v=reader-phone-8',
   './library-actions.js?v=covers-14',
   './reader-notifications.js?v=reader-phone-8',
   './reader-pages.js?v=covers-14',
   './reader-appearance.js?v=shelf-8',
-  './reader-settings.js?v=reader-phone-8',
+  './reader-settings.js?v=reader-phone-9',
   './reader-reading-time.js?v=reader-phone-8',
-  './reader-tour.js?v=bookshelf-2',
+  './reader-tour.js?v=bookshelf-3',
   './app-start.js?v=reader-phone-9',
   './echo-reader-logo.jpeg?v=echo-reader-dashboard-17',
   './icons/icon-192.png',

@@ -14,6 +14,7 @@
   var previewAudio = null;
   var previewAudioCtx = null;
   var previewBufferSource = null;
+  var deviceSample = null;
   var previewToken = 0;
   var COMMON_SENTENCE = 'A quiet mind makes room for new ideas. This is EchoReader.';
   var KOKORO_SAMPLES = {
@@ -205,7 +206,12 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
     });
   }
-  function nativeSelect() { return document.querySelector('#reader-voice'); }
+  function nativeSelect() {
+    // A closed reader retains its previous book and select in the DOM.
+    var profile = document.querySelector('#voice-setting');
+    if (profile && !document.querySelector('#reader-dialog[open]')) return profile;
+    return document.querySelector('#reader-voice');
+  }
   function statusNode() { return dialog ? dialog.querySelector('[data-voice-picker-status]') : null; }
   function playButton(value) {
     if (!dialog) return null;
@@ -370,7 +376,8 @@
         var code = langCodeFor(item);
         if (code) present[code] = true;
       });
-      var opts = [['auto', 'Book: ' + detectedLang.label], ['all', 'All languages']];
+      var opts = [['all', 'All languages']];
+      if (detectedLang) opts.unshift(['auto', 'Book: ' + detectedLang.label]);
       order.forEach(function (code) { if (present[code]) opts.push([code, names[code] || code]); });
       Object.keys(present).forEach(function (code) { if (order.indexOf(code) === -1) opts.push([code, names[code] || code]); });
       var missing = activeCode !== 'all' && !present[activeCode];
@@ -482,8 +489,8 @@
     opener = button || null;
     pending = select.value;
     filterType = 'all';
-    languageFilter = 'auto';
-    detectedLang = detectBookLanguage();
+    detectedLang = select.id === 'voice-setting' ? null : detectBookLanguage();
+    languageFilter = detectedLang ? 'auto' : 'all';
     previewMode = 'intro';
     stopAllPreviews();
     var sheet = ensureDialog();
@@ -533,9 +540,11 @@
       try { previewBufferSource.onended = null; previewBufferSource.stop(); previewBufferSource.disconnect(); } catch (error) {}
       previewBufferSource = null;
     }
-    if (window.speechSynthesis && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+    // The reader uses this same speech queue. Browsing settings must not stop a book.
+    if (deviceSample && window.speechSynthesis && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
       window.speechSynthesis.cancel();
     }
+    deviceSample = null;
     if (window.echoKokoro && typeof window.echoKokoro.stopPreview === 'function') window.echoKokoro.stopPreview();
     previewingValue = '';
     clearRowStates();
@@ -572,7 +581,7 @@
     pending = chosen;
     close();
     if (previous !== chosen && window.echoAudiobook && typeof window.echoAudiobook.checkNarratorSwitch === 'function') {
-      var bookId = (typeof activeBook !== 'undefined' && activeBook && activeBook.id) || (typeof state === 'object' && state && state.player) || '';
+      var bookId = (select.id !== 'voice-setting' && typeof activeBook !== 'undefined' && activeBook && activeBook.id) || (typeof state === 'object' && state && state.player) || '';
       if (bookId) window.echoAudiobook.checkNarratorSwitch(bookId, previous, chosen).catch(function () {});
     }
   }
@@ -648,6 +657,11 @@
       markRow(value, 'error');
       return;
     }
+    if (synth.speaking || synth.pending) {
+      previewingValue = '';
+      setStatus('Pause narration to preview a device voice.');
+      return;
+    }
     var voices = [];
     try { voices = (typeof voiceList !== 'undefined' && Array.isArray(voiceList) && voiceList.length) ? voiceList : synth.getVoices(); } catch (error) { voices = []; }
     var voice = null;
@@ -665,18 +679,21 @@
       setStatus('Playing a short sample…');
     };
     utterance.onend = function () {
+      if (deviceSample === utterance) deviceSample = null;
       if (!current()) return;
       previewingValue = '';
       clearRowStates();
       setStatus('');
     };
     utterance.onerror = function () {
+      if (deviceSample === utterance) deviceSample = null;
       if (!current()) return;
       markRow(value, 'error');
       setStatus('Could not play this sample. Please try again.', true);
     };
     markRow(value, 'loading');
     setStatus('Loading sample…');
+    deviceSample = utterance;
     synth.speak(utterance);
   }
 
@@ -911,19 +928,19 @@
     if (target.matches && target.matches('[data-voice-lang]')) {
       stopAllPreviews();
       pending = nativeSelect()?.value || '';
-      languageFilter = target.value || 'auto';
+      languageFilter = target.value || (detectedLang ? 'auto' : 'all');
       renderList();
       refreshSelection();
       updateModeButtons();
       return;
     }
-    if (target.id !== 'reader-voice') return;
+    if (target.id !== 'reader-voice' && target.id !== 'voice-setting') return;
     syncTrigger();
     if (dialog && dialog.open) { updateOverview(); refreshSelection(); }
   });
 
   window.echoVoicePicker = {
-    open: function () { open(document.querySelector('[data-voice-picker-open]')); },
+    open: function (trigger) { open(trigger || document.querySelector('[data-voice-picker-open]')); },
     close: close,
     sync: syncTrigger
   };

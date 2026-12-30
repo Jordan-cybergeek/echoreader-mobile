@@ -230,6 +230,28 @@ try {
     };
   });
 
+  // Profile controls must work even with a previous reader still in the DOM.
+  await mobile.click('[data-ab-action="close"]');
+  await mobile.click('[data-close-reader]');
+  await mobile.evaluate(() => { location.hash = 'you'; });
+  await mobile.waitForSelector('[data-reader-settings-open]', { visible: true, timeout: 5000 });
+  await mobile.click('[data-reader-settings-open]');
+  await mobile.click('[data-reader-settings-jump="voice"]');
+  assert.equal(await mobile.$eval('#voice-picker-dialog[open] [data-voice-lang]', el => el.value), 'all');
+  await mobile.click('[data-voice-picker-close]');
+  await mobile.click('[data-reader-settings-jump="storage"]');
+  const switcher = '#audiobook-storage-dialog[open] [data-ab-book]';
+  const books = await mobile.$$eval(switcher + ' option', opts => opts.map(o => [o.value, o.textContent]));
+  assert.ok(books.length > 1, 'Profile storage offers all library books');
+  const player = await mobile.evaluate(() => state.player);
+  await mobile.select(switcher, books.at(-1)[0]);
+  assert.equal(await mobile.$eval('.audiobook-book-title', el => el.textContent), books.at(-1)[1]);
+  assert.equal(await mobile.evaluate(() => state.player), player, 'Managing storage leaves the current player alone');
+  await mobile.click('[data-ab-action="close"]');
+  await mobile.click('[data-reader-settings-close]');
+  await mobile.evaluate(() => { state.books = []; document.querySelector('[data-profile-storage-open]').click(); });
+  assert.match(await mobile.$eval('#audiobook-storage-dialog[open] [data-ab-scroll]', el => el.textContent), /Add a book/);
+
   console.log(JSON.stringify(findings, null, 2));
 } finally {
   await browser.close();

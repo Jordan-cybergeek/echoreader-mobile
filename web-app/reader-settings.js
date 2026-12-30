@@ -8,7 +8,8 @@
   var queued = false;
   var shortcuts = [
     ['profile', 'Profile', 'Picture and display name', '.profile-actions button', 'user'],
-    ['voice', 'Reading voice', 'Choose your narrator', '#voice-setting', 'headphones'],
+    ['voice', 'Voice settings', 'Preview and choose a narrator', '[data-voice-picker-open]', 'headphones'],
+    ['storage', 'Audiobook storage', 'Manage downloads and audio quality', '[data-profile-storage-open]', 'library'],
     ['speed', 'Speech speed', 'Find a comfortable pace', '#speed-setting', 'clock'],
     ['theme', 'Colour theme', 'Original, Neon Purple or Neon Blue', '[data-reader-appearance]', 'sparkles'],
     ['sounds', 'Sound effects', 'Page turns, imports and notifications', '[data-sound-preferences]', 'volume']
@@ -34,7 +35,7 @@
     sheet.setAttribute('aria-labelledby', 'reader-settings-title');
     sheet.setAttribute('aria-describedby', 'reader-settings-description');
     sheet.innerHTML = '<div class="reader-settings-content"><div class="reader-settings-heading"><div><span class="eyebrow">YOUR READING ROOM</span><h2 id="reader-settings-title">Settings</h2></div><button type="button" class="reader-settings-close" data-reader-settings-close aria-label="Close settings">' + icon('close') + '</button></div>' +
-      '<p class="subtle" id="reader-settings-description">Jump to a setting. Your changes save automatically.</p><div class="reader-settings-links">' +
+      '<p class="subtle" id="reader-settings-description">Manage your profile and reading preferences.</p><div class="reader-settings-links">' +
       shortcuts.map(function (entry) {
         return '<button type="button" class="reader-settings-link" data-reader-settings-jump="' + entry[0] + '"><span class="reader-settings-link-icon">' + icon(entry[4]) + '</span><span><strong>' + entry[1] + '</strong><small>' + entry[2] + '</small></span>' + icon('chevronRight') + '</button>';
       }).join('') + '</div></div>';
@@ -61,10 +62,13 @@
     button.setAttribute('aria-expanded', 'true');
     dialog.querySelector('[data-reader-settings-close]').focus();
   }
-  function jumpTo(key) {
+  function jumpTo(key, trigger) {
     var entry = shortcuts.find(function (item) { return item[0] === key; });
     if (!entry) return;
     var target = document.querySelector('#view ' + entry[3]);
+    // Keep Settings underneath the dialog so Back returns to the same shortcut.
+    if (key === 'voice' && window.echoVoicePicker) return window.echoVoicePicker.open(trigger);
+    if (key === 'storage') return openStorage(trigger);
     closeSheet(false);
     if (!target) return;
     var section = target.closest('section') || target;
@@ -72,6 +76,11 @@
     section.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
     var focus = target.matches('button,select,input') ? target : target.querySelector('button[aria-checked="true"],button,select,input');
     if (focus) focus.focus({ preventScroll: true });
+  }
+
+  function openStorage(trigger) {
+    if (window.echoAudiobook) return window.echoAudiobook.openStorage(null, trigger);
+    if (typeof notify === 'function') notify('Audiobook storage is unavailable. Refresh the app and try again.');
   }
 
   window.mountReaderSettings = function () {
@@ -102,11 +111,12 @@
     queueMicrotask(function () { queued = false; window.mountReaderSettings(); });
   }
   document.addEventListener('click', function (event) {
-    var button = event.target && event.target.closest ? event.target.closest('[data-reader-settings-open],[data-reader-settings-close],[data-reader-settings-jump]') : null;
+    var button = event.target && event.target.closest ? event.target.closest('[data-reader-settings-open],[data-reader-settings-close],[data-reader-settings-jump],[data-profile-storage-open]') : null;
     if (!button) return;
     if (button.hasAttribute('data-reader-settings-open')) openSheet(button);
     else if (button.hasAttribute('data-reader-settings-close')) closeSheet(true);
-    else jumpTo(button.dataset.readerSettingsJump);
+    else if (button.hasAttribute('data-profile-storage-open')) openStorage(button);
+    else jumpTo(button.dataset.readerSettingsJump, button);
   });
   window.addEventListener('hashchange', function () { closeSheet(false); scheduleMount(); });
   var view = document.querySelector('#view');

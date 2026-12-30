@@ -13,7 +13,7 @@
       copy: "Tap Add book to import a file from your device."
     },
     {
-      route: 'you', target: '#voice-setting', fallback: '[data-nav="you"]',
+      route: 'you', target: '.profile-settings [data-voice-picker-open]', fallback: '[data-nav="you"]',
       title: 'Find your reading voice',
       copy: "Choose a narrator and adjust the reading speed here."
     },
