@@ -12,7 +12,7 @@ vm.createContext(helperContext);
 vm.runInContext(piperSource, helperContext);
 const piper = helperContext.echoPiperArabic;
 assert.ok(piper, 'Piper engine API is published');
-for (const id of ['piper:ar_JO-kareem-medium', 'piper:pt_PT-tugao-medium', 'piper:ko_KR-kss-medium', 'piper:zh_CN-huayan-medium', 'piper:af_ZA-google-medium', 'piper:ja_JP-kokoro-medium', 'piper:en_US-lessac-medium', 'piper:en_US-amy-medium', 'piper:en_GB-alba-medium']) {
+for (const id of ['piper:ar_JO-kareem-medium', 'piper:pt_PT-tugao-medium', 'piper:ko_KR-kss-medium', 'piper:zh_CN-huayan-medium', 'piper:af_ZA-google-medium', 'piper:ja_JP-kokoro-medium', 'piper:en_US-lessac-medium', 'piper:en_US-amy-medium', 'piper:en_GB-alba-medium', 'piper:en_US-ryan-medium', 'piper:en_US-joe-medium', 'piper:en_US-arctic-medium', 'piper:en_GB-cori-medium', 'piper:en_GB-alan-medium', 'piper:en_US-ljspeech-medium']) {
   const info = piper.voices[id];
   assert.ok(info, 'Voice listed: ' + id);
   assert.ok(info.modelUrl.endsWith('.onnx'), 'Model URL for ' + id);
@@ -229,7 +229,13 @@ for (const [id, name, pattern, size] of [
   ['piper:ja_JP-kokoro-medium', 'Sora', /Japanese/, 120],
   ['piper:en_US-lessac-medium', 'Lessac', /English \(US\)/, 60],
   ['piper:en_US-amy-medium', 'Amy', /English \(US\)/, 60],
-  ['piper:en_GB-alba-medium', 'Alba', /English \(UK\)/, 60]
+  ['piper:en_GB-alba-medium', 'Alba', /English \(UK\)/, 60],
+  ['piper:en_US-ryan-medium', 'Ryan', /English \(US\)/, 60],
+  ['piper:en_US-joe-medium', 'Joe', /English \(US\)/, 60],
+  ['piper:en_US-arctic-medium', 'Arctic', /English \(US\)/, 60],
+  ['piper:en_GB-cori-medium', 'Cori', /English \(UK\)/, 60],
+  ['piper:en_GB-alan-medium', 'Alan', /English \(UK\)/, 60],
+  ['piper:en_US-ljspeech-medium', 'Ljspeech', /English \(US\)/, 60]
 ]) {
   env.state.voice = id;
   assert.equal(k.selected(), name);

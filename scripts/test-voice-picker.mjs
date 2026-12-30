@@ -419,6 +419,72 @@ const extraPiper = [
     uses: 'English fiction, articles &amp; everyday reading',
     intro: 'voice-samples/piper-en_GB-alba-medium.wav?v=1',
     common: 'voice-samples/piper-en_GB-alba-medium-common.wav?v=1'
+  },
+  {
+    id: 'piper:en_US-ryan-medium',
+    option: 'Piper · Ryan (English (US))',
+    name: 'Ryan',
+    book: 'Hello. This is a deep American English book for reading.',
+    bookLabel: 'Book: English',
+    traits: 'Deep · Steady · American English',
+    uses: 'English fiction, articles &amp; everyday reading',
+    intro: 'voice-samples/piper-en_US-ryan-medium.wav?v=1',
+    common: 'voice-samples/piper-en_US-ryan-medium-common.wav?v=1'
+  },
+  {
+    id: 'piper:en_US-joe-medium',
+    option: 'Piper · Joe (English (US))',
+    name: 'Joe',
+    book: 'Hello. This is a warm American English book for reading.',
+    bookLabel: 'Book: English',
+    traits: 'Warm · Friendly · American English',
+    uses: 'English fiction, articles &amp; everyday reading',
+    intro: 'voice-samples/piper-en_US-joe-medium.wav?v=1',
+    common: 'voice-samples/piper-en_US-joe-medium-common.wav?v=1'
+  },
+  {
+    id: 'piper:en_US-arctic-medium',
+    option: 'Piper · Arctic (English (US))',
+    name: 'Arctic',
+    book: 'Hello. This is a crisp American English book for reading.',
+    bookLabel: 'Book: English',
+    traits: 'Clear · Crisp · American English',
+    uses: 'English fiction, articles &amp; everyday reading',
+    intro: 'voice-samples/piper-en_US-arctic-medium.wav?v=1',
+    common: 'voice-samples/piper-en_US-arctic-medium-common.wav?v=1'
+  },
+  {
+    id: 'piper:en_GB-cori-medium',
+    option: 'Piper · Cori (English (UK))',
+    name: 'Cori',
+    book: 'Hello. This is a bright British English book for reading.',
+    bookLabel: 'Book: English',
+    traits: 'Bright · Clear · British English',
+    uses: 'English fiction, articles &amp; everyday reading',
+    intro: 'voice-samples/piper-en_GB-cori-medium.wav?v=1',
+    common: 'voice-samples/piper-en_GB-cori-medium-common.wav?v=1'
+  },
+  {
+    id: 'piper:en_GB-alan-medium',
+    option: 'Piper · Alan (English (UK))',
+    name: 'Alan',
+    book: 'Hello. This is a calm British English book for reading.',
+    bookLabel: 'Book: English',
+    traits: 'Calm · Steady · British English',
+    uses: 'English fiction, articles &amp; everyday reading',
+    intro: 'voice-samples/piper-en_GB-alan-medium.wav?v=1',
+    common: 'voice-samples/piper-en_GB-alan-medium-common.wav?v=1'
+  },
+  {
+    id: 'piper:en_US-ljspeech-medium',
+    option: 'Piper · Ljspeech (English (US))',
+    name: 'Ljspeech',
+    book: 'Hello. This is a classic American English book for reading.',
+    bookLabel: 'Book: English',
+    traits: 'Clear · Classic · American English',
+    uses: 'English fiction, articles &amp; everyday reading',
+    intro: 'voice-samples/piper-en_US-ljspeech-medium.wav?v=1',
+    common: 'voice-samples/piper-en_US-ljspeech-medium-common.wav?v=1'
   }
 ];
 for (const v of extraPiper) {
