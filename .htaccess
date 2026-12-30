@@ -3,6 +3,16 @@ Options -Indexes
 <IfModule mod_alias.c>
   RedirectMatch 404 "(^|/)\.(?!well-known(?:/|$))"
 </IfModule>
-<FilesMatch "(?i)^(?:config(?:\.example)?\.php|bootstrap\.php|google_oauth\.php|google_accounts\.php|composer\.(?:json|lock)|package(?:-lock)?\.json|.*\.(?:env|sqlite|sql|log|keystore))$">
+<FilesMatch "(?i)^(?:config(?:\.example)?\.php|bootstrap\.php|billing_providers\.php|subscriptions_core\.php|mailer\.php|google_oauth\.php|google_accounts\.php|composer\.(?:json|lock)|package(?:-lock)?\.json|.*\.(?:env|sqlite|sql|log|keystore))$">
   Require all denied
 </FilesMatch>
+
+# BEGIN EchoReader media types
+<IfModule mod_mime.c>
+  AddType audio/wav .wav
+  AddType audio/mpeg .mp3
+</IfModule>
+<Files "manifest.json">
+  ForceType application/manifest+json
+</Files>
+# END EchoReader media types

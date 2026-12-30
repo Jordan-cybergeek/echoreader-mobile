@@ -1,3 +1,4 @@
+import { apiFiles, stagingDirectory } from './reader-api-files.mjs';
 import { createHash } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
 import {
@@ -7,7 +8,6 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
-  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -15,28 +15,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const tempRoot = path.join(root, '.tmp');
-const stageRoot = path.join(tempRoot, 'echoreader-backend-upload');
+const tempRoot = path.join(root, '.tmp', 'hostinger-v2');
+const stageRoot = stagingDirectory('echoreader-backend-upload-');
 const packageRoot = path.join(stageRoot, 'EchoReader');
 const publicRoot = path.join(packageRoot, 'public_html');
 const output = path.join(tempRoot, 'echoreader-backend-upload.zip');
-
-const apiFiles = [
-  'account_admin.php',
-  'activity.php',
-  'admin_features.php',
-  'admin.php',
-  'ai.php',
-  'auth.php',
-  'bootstrap.php',
-  'data.php', 'unsplash.php',
-  'google_accounts.php',
-  'google_auth.php',
-  'google_oauth.php',
-  'messages.php',
-  'notifications.php',
-  'recovery.php',
-];
 
 function safeFile(source, destination) {
   if (!existsSync(source)) throw new Error(`Required backend file is missing: ${path.relative(root, source)}`);
@@ -152,7 +135,6 @@ function makeZip(base, files) {
   return Buffer.concat([...localParts, ...centralParts, end]);
 }
 
-rmSync(stageRoot, { recursive: true, force: true });
 mkdirSync(path.join(publicRoot, 'api'), { recursive: true });
 
 copyPublicTree(path.join(root, 'web-app'), path.join(publicRoot, 'reader'));
@@ -169,7 +151,7 @@ const uploadInstructions = `# EchoReader PHP upload package
 This archive was prepared for a PHP/MySQL hosting account. It contains no live password, API key or Google client secret.
 
 1. Back up the current site and database before replacing anything.
-2. Upload the contents of \`public_html/\` to the hosting account's \`public_html/\` directory. The reader will be at \`/reader/\` and the API at \`/api/\`.
+2. For a fresh installation only, upload the contents of \`public_html/\` to the hosting account's \`public_html/\` directory. The reader will be at \`/reader/\` and the API at \`/api/\`.
 3. Create a MySQL database and database user.
 4. Copy \`api/config.example.php\` to a private server file. Prefer a location outside \`public_html\` and set \`ECHOREADER_CONFIG_FILE\` to its absolute path. If the host cannot set that variable, use \`public_html/.private/config.php\`; the included Apache rules deny web access.
 5. Replace every \`REPLACE_...\` value in the private copy. Never rename or upload the example as a public endpoint.

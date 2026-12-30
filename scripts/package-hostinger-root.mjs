@@ -1,3 +1,4 @@
+import { apiFiles, stagingDirectory } from './reader-api-files.mjs';
 import { createHash } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
 import {
@@ -7,7 +8,6 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
-  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -15,29 +15,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const tempRoot = path.join(root, '.tmp');
-const stageRoot = path.join(tempRoot, 'echoreader-hostinger-root-upload');
+const tempRoot = path.join(root, '.tmp', 'hostinger-v2');
+const stageRoot = stagingDirectory('echoreader-hostinger-root-upload-');
 const packageRoot = path.join(stageRoot, 'EchoReader-Hostinger-Root-Update');
 const publicRoot = path.join(packageRoot, 'public_html');
 const output = path.join(tempRoot, 'echoreader-hostinger-root-upload.zip');
 const directOutput = path.join(tempRoot, 'echoreader-public-html-direct.zip');
-
-const apiFiles = [
-  'account_admin.php',
-  'activity.php',
-  'admin_features.php',
-  'admin.php',
-  'ai.php',
-  'auth.php',
-  'bootstrap.php',
-  'data.php', 'unsplash.php',
-  'google_accounts.php',
-  'google_auth.php',
-  'google_oauth.php',
-  'messages.php',
-  'notifications.php',
-  'recovery.php',
-];
 
 function safeFile(source, destination) {
   if (!existsSync(source)) throw new Error(`Required file is missing: ${path.relative(root, source)}`);
@@ -152,7 +135,6 @@ function makeZip(base, files) {
   return Buffer.concat([...localParts, ...centralParts, end]);
 }
 
-rmSync(stageRoot, { recursive: true, force: true });
 mkdirSync(path.join(publicRoot, 'api'), { recursive: true });
 
 // The live reader already sits at the public_html root, so keep that layout.
@@ -160,15 +142,21 @@ copyReaderTree(path.join(root, 'web-app'), publicRoot);
 for (const file of apiFiles) safeFile(path.join(root, 'api', file), path.join(publicRoot, 'api', file));
 
 // Protect backend implementation helpers without touching the site's existing root .htaccess.
-writeFileSync(path.join(publicRoot, 'api', '.htaccess'), `<FilesMatch "(?i)^(?:bootstrap|google_oauth|google_accounts)\\.php$">\n  Require all denied\n</FilesMatch>\n`, 'utf8');
+writeFileSync(path.join(publicRoot, 'api', '.htaccess'), `<FilesMatch "(?i)^(?:bootstrap|google_oauth|google_accounts|billing_providers|subscriptions_core|mailer)\\.php$">\n  Require all denied\n</FilesMatch>\n`, 'utf8');
 
 safeFile(path.join(root, 'api', 'config.example.php'), path.join(packageRoot, 'private-config.example.php'));
 safeFile(path.join(root, 'docs', 'google-sign-in-setup.md'), path.join(packageRoot, 'docs', 'google-sign-in-setup.md'));
 writeFileSync(path.join(packageRoot, 'private-folder-htaccess.txt'), 'Require all denied\n', 'utf8');
 
+// Ship only a merge snippet, never a replacement for the host's root rules.
+const rootRules = readFileSync(path.join(root, '.htaccess'), 'utf8');
+const mediaRules = rootRules.match(/# BEGIN EchoReader media types[\s\S]*?# END EchoReader media types/g);
+if (mediaRules?.length !== 1) throw new Error('Expected one EchoReader media types block in .htaccess');
+writeFileSync(path.join(packageRoot, 'MERGE-media-types.txt'), mediaRules[0] + '\n', 'utf8');
+
 const instructions = `# EchoReader Hostinger root update
 
-This package matches the current Hostinger layout shown on 13 December 2026: the EchoReader app is directly inside public_html. It contains no live password, API key, Google Client ID or Google Client Secret.
+This update is for the Hostinger layout where the EchoReader app is directly inside public_html. It contains no live password, API key, Google Client ID or Google Client Secret.
 
 ## Before uploading
 
@@ -179,34 +167,37 @@ This package matches the current Hostinger layout shown on 13 December 2026: the
 ## Upload
 
 1. Upload only the contents inside this package's public_html folder into the hosting account's existing public_html folder.
-2. Allow matching EchoReader app files to be replaced. This adds the api folder.
+2. Compare api/.htaccess with any existing API rules. Merge its helper protections without removing existing rules. Replace only the reviewed EchoReader files.
 3. This package intentionally contains no public_html/.private folder and no public_html/.htaccess file, so it cannot replace the existing private configuration or site rules.
 
-## Private server configuration
+## Merge media types on staging first
 
-Edit the existing public_html/.private/config.php on Hostinger. Do not replace the whole file if it already contains database or AI settings. Add or update these values inside its returned PHP array:
+Copy the block in MERGE-media-types.txt into the existing app public_html/.htaccess.
+Replace an older block with the same markers if present. Leave unrelated directives,
+rewrites, PHP settings and payment routes intact. Do not upload the text file as .htaccess.
+Check a real .wav, a real .mp3 and /manifest.json on the app host. Expect HTTP 200
+and audio/wav, audio/mpeg and application/manifest+json respectively.
+If the site returns an error, restore the backup and check the server log.
 
-    'base_url' => 'https://welcomed-firebrick-dunlin-77.hostingersite.com',
-    'google_client_id' => 'REPLACE_WITH_WEB_CLIENT_ID',
-    'google_client_secret' => 'REPLACE_WITH_WEB_CLIENT_SECRET',
-    'google_redirect_uri' => 'https://welcomed-firebrick-dunlin-77.hostingersite.com/api/google_auth.php',
-    'google_app_url' => 'https://welcomed-firebrick-dunlin-77.hostingersite.com/',
+## Existing private server configuration
 
-The values are separated by commas because they are entries in the existing return array. Do not paste them after the closing ]; line.
+Keep the existing private configuration, database credentials, Google callback,
+membership settings and payment keys unchanged. No configuration migration is needed
+for this packaging fix. Keep example files and documentation outside public_html.
 
 ## Required protection check
 
 The .private directory must contain an .htaccess file whose content is the same as private-folder-htaccess.txt. If it is missing, create it in public_html/.private. Do not rename the text template itself to config.php.
 
-After saving, open these URLs in a private browser window:
+Check these paths on staging first. Production equivalents after approved deployment:
 
-- https://welcomed-firebrick-dunlin-77.hostingersite.com/.private/config.php must return 403 or 404 and must never display or download the file.
-- https://welcomed-firebrick-dunlin-77.hostingersite.com/api/bootstrap.php must return 403 or 404.
-- https://welcomed-firebrick-dunlin-77.hostingersite.com/api/google_auth.php?action=status should return JSON with available true.
+- https://app.echoreadermobile.co.za/.private/config.php must return 403 or 404 and must never display or download the file.
+- https://app.echoreadermobile.co.za/api/bootstrap.php must return 403 or 404.
+- https://app.echoreadermobile.co.za/api/google_auth.php?action=status should return JSON with available true.
 
 Then open the app root and test Continue with Google. Existing EchoReader accounts must sign in with their password first and use Connect Google from the profile; same-email accounts are not linked automatically.
 
-No deployment was performed when this ZIP was generated.
+Require 403 or 404 for billing_providers.php, subscriptions_core.php and mailer.php under /api/. Run the Version 2 staging and sandbox payment checks before production approval. No deployment was performed when this ZIP was generated.
 `;
 writeFileSync(path.join(packageRoot, 'UPLOAD-INSTRUCTIONS.md'), instructions, 'utf8');
 
@@ -229,6 +220,7 @@ writeFileSync(path.join(packageRoot, 'MANIFEST.json'), JSON.stringify({ generate
 const files = walkFiles(stageRoot).sort((a, b) => a.localeCompare(b, 'en'));
 const archive = makeZip(stageRoot, files);
 mkdirSync(tempRoot, { recursive: true });
+writeFileSync(path.join(tempRoot, 'MERGE-media-types.txt'), mediaRules[0] + '\n', 'utf8');
 writeFileSync(output, archive);
 const digest = createHash('sha256').update(archive).digest('hex');
 writeFileSync(output + '.sha256', `${digest}  ${path.basename(output)}\n`, 'utf8');
